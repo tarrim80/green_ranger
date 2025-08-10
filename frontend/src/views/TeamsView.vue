@@ -91,12 +91,11 @@ const freeVolunteersCount = computed(() => {
 const handleSave = async (teamData) => {
   try {
     if (teamData.id) {
-      await teamStore.updateTeam(teamData.id, teamData);
+      await teamStore.updateTeam(teamData);
     } else {
       await teamStore.createTeam(teamData);
     }
     uiStore.closePanel();
-    await teamStore.refreshTeams();
     await userStore.refreshUsers();
 
   } catch (error) {
@@ -129,7 +128,6 @@ const deleteTeam = (team) => {
     onConfirm: async () => {
       try {
         await teamStore.deleteTeam(team.id);
-        await teamStore.refreshTeams();
         await userStore.refreshUsers();
       } catch (error) {
         const errorDetail = error.response?.data?.detail || "Произошла ошибка";

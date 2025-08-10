@@ -36,16 +36,40 @@ export const useTeamStore = defineStore("team", {
       }
     },
     async createTeam(teamData) {
-      return teamService.createTeam(teamData);
+      this.loading = true;
+      try {
+        await teamService.createTeam(teamData);
+        await this.refreshTeams();
+      } catch (error) {
+        console.error("Ошибка при создании команды:", error);
+        throw error;
+      } finally {
+        this.loading = false;
+      }
     },
-    async updateTeam(id, teamData) {
-      const updateTeamDetails = teamService.updateTeam(id, teamData);
-      const syncMembers = teamService.syncTeamMembers(id, teamData.member_ids);
-
-      await Promise.all([updateTeamDetails, syncMembers]);
+    async updateTeam(teamData) {
+      this.loading = true;
+      try {
+        await teamService.updateTeam(teamData.id, teamData);
+        await this.refreshTeams();
+      } catch (error) {
+        console.error("Ошибка при обновлении команды:", error);
+        throw error;
+      } finally {
+        this.loading = false;
+      }
     },
-    async deleteTeam(id) {
-      return teamService.deleteTeam(id);
+    async deleteTeam(teamId) {
+      this.loading = true;
+      try {
+        await teamService.deleteTeam(teamId);
+        await this.refreshTeams();
+      } catch (error) {
+        console.error("Ошибка при удалении команды:", error);
+        throw error;
+      } finally {
+        this.loading = false;
+      }
     },
     clearTeams() {
       this.teams = [];
