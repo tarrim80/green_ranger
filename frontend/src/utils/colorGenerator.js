@@ -1,5 +1,10 @@
-export function generateUniqueRandomColor(existingColors = []) {
-  const existingSet = new Set(existingColors.map((c) => c.toUpperCase()));
+export function generateUniqueRandomColor(
+  existingColors = [],
+  excludedColors = []
+) {
+  const existingSet = new Set(
+    [...existingColors, ...excludedColors].map((c) => c.toUpperCase())
+  );
   let randomColor;
 
   do {

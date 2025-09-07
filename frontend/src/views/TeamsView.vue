@@ -28,9 +28,34 @@
           <template v-slot:item.leader="{ item }">
             {{ item.leader.fullname }}
           </template>
-          <template v-slot:item.sectorName="{ item }">
-            <span v-if="item.sectorName">{{ item.sectorName }}</span>
-            <v-chip v-else size="small">Участок не назначен</v-chip>
+          <template v-slot:item.sectors="{ item }">
+            <div v-if="item.sectors && item.sectors.length > 0" class="d-flex">
+              <v-tooltip
+                v-for="sector in item.sectors"
+                :key="sector.id"
+                location="top"
+              >
+                <template v-slot:activator="{ props }">
+                  <v-icon
+                    v-bind="props"
+                    icon="mdi-circle"
+                    :color="sector.color"
+                    class="mr-1"
+                  ></v-icon>
+                </template>
+                <span>{{ sector.name }}</span>
+              </v-tooltip>
+            </div>
+            <v-tooltip v-else location="top">
+              <template v-slot:activator="{ props }">
+                <v-icon
+                  v-bind="props"
+                  icon="mdi-circle"
+                  color="secondary"
+                ></v-icon>
+              </template>
+              <span>Участок не назначен</span>
+            </v-tooltip>
           </template>
           <template v-slot:item.actions="{ item }">
             <v-icon small class="mr-2" @click="openEditForm(item.originalItem)">mdi-pencil</v-icon>
@@ -62,8 +87,7 @@ const headers = [
   { title: 'Название', key: 'name', sortable: true },
   { title: 'Лидер', key: 'leader', sortable: true },
   { title: 'Количество участников', key: 'membersCount', sortable: true, align: 'center' },
-  { title: 'Участок', key: 'sectorName', sortable: true },
-  { title: 'Куратор', key: 'curatorName', sortable: true },
+  { title: 'Участки', key: 'sectors', sortable: false },
   { title: 'Действия', key: 'actions', sortable: false },
 ];
 
@@ -72,16 +96,11 @@ const volunteers = computed(() => userStore.getVolunteers);
 const loading = computed(() => teamStore.loading || userStore.loading || sectorStore.loading);
 
 const processedTeams = computed(() => {
-  return teams.value.map(team => {
-    const assignedSector = sectorStore.getSectors.find(sector => sector.team?.id === team.id);
-    return {
-      ...team,
-      originalItem: team, 
-      membersCount: team.members.length,
-      sectorName: assignedSector ? assignedSector.name : null,
-      curatorName: assignedSector ? assignedSector.curator.fullname : '',
-    };
-  });
+  return teams.value.map(team => ({
+    ...team,
+    originalItem: team, 
+    membersCount: team.members.length,
+  }));
 });
 
 const freeVolunteersCount = computed(() => {

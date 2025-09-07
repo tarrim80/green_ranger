@@ -84,6 +84,7 @@
 <script setup>
 import { ref, watch, computed } from "vue";
 import { useUiStore } from "@/stores/uiStore";
+import { useTheme } from 'vuetify';
 
 const props = defineProps({
   curators: { type: Array, required: true },
@@ -94,11 +95,13 @@ const props = defineProps({
   preselectedCuratorId: { type: Number, default: null },
   sectorData: { type: Object, default: null },
   initialColor: { type: String, default: "#1DE9B6" },
+  existingColors: { type: Array, default: () => [] },
   onSave: { type: Function, required: true },
   onDelete: { type: Function, required: false },
 });
 
 const uiStore = useUiStore();
+const theme = useTheme();
 
 const form = ref(null);
 const assignTeam = ref(false);
@@ -163,6 +166,22 @@ const triggerDelete = () => {
 const saveSector = async () => {
   const { valid } = await form.value.validate();
   if (!valid) return;
+
+  const themeColors = [
+    theme.global.current.value.colors.primary,
+    theme.global.current.value.colors.secondary,
+  ];
+  const forbiddenColors = new Set(
+    [...props.existingColors, ...themeColors].map(c => c.toUpperCase())
+  );
+
+  if (forbiddenColors.has(formData.value.color.toUpperCase())) {
+    uiStore.showInfoDialog(
+      "Недопустимый цвет",
+      "Этот цвет уже используется другим участком или является системным цветом. Пожалуйста, выберите другой."
+    );
+    return;
+  }
 
   const payload = { ...formData.value };
 
