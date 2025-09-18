@@ -6,6 +6,9 @@ import router from "./router";
 import { useAuthStore } from "@/stores/authStore";
 import { applyLeafletLocalization } from "@/config/leaflet-localization";
 
+import "leaflet.markercluster/dist/MarkerCluster.css";
+import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+
 import "vuetify/styles";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
