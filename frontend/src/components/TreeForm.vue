@@ -24,6 +24,17 @@
             required
           ></v-text-field>
         </v-col>
+
+        <v-col cols="12" v-if="formData.is_emergency">
+          <v-alert
+            type="error"
+            variant="tonal"
+            density="compact"
+          >
+            Потенциально опасное
+          </v-alert>
+        </v-col>
+
         <v-col cols="12">
           <v-textarea
             v-model="formData.description"
@@ -74,14 +85,6 @@
             hide-details="auto"
             variant="outlined"
           ></v-text-field>
-        </v-col>
-        <v-col cols="12">
-            <v-checkbox
-                v-model="formData.is_emergency"
-                label="Потенциально опасное"
-                density="compact"
-                hide-details="auto"
-            ></v-checkbox>
         </v-col>
       </v-row>
     </v-container>
@@ -135,7 +138,7 @@ const rules = {
 };
 
 watch(() => props.initialData, (data) => {
-  if (data && data.id) { // Editing existing tree
+  if (data && data.id) {
     formData.id = data.id;
     formData.planting = data.planting;
     formData.species = data.species;
@@ -144,7 +147,7 @@ watch(() => props.initialData, (data) => {
     formData.distance = data.distance;
     formData.is_emergency = data.is_emergency;
     formData.location = data.location;
-  } else { // Creating new tree or resetting
+  } else {
     formData.id = null;
     formData.planting = '';
     formData.species = '';
@@ -164,6 +167,9 @@ const save = async () => {
   const { valid } = await form.value.validate();
   if (!valid) return;
 
-  props.onSave(formData);
+  const payload = { ...formData };
+  delete payload.is_emergency;
+
+  props.onSave(payload);
 };
 </script>

@@ -1,45 +1,99 @@
 import { defineStore } from "pinia";
 import { treeService } from "@/services/treeService";
+import { surveyService } from "@/services/surveyService";
 import { useUiStore } from "./uiStore";
+import { getFullUrl } from "@/utils/url";
+
+const transformPhotos = (photos) => {
+  if (!photos || photos.length === 0) return [];
+  return photos.map((photo) => ({
+    ...photo,
+    file_path: getFullUrl(photo.file_path),
+    thumbnail_path: getFullUrl(photo.thumbnail_path),
+  }));
+};
+
+const transformSurvey = (survey) => {
+  if (!survey) return survey;
+  const newSurvey = { ...survey };
+  if (newSurvey.tree_photos) {
+    newSurvey.tree_photos = transformPhotos(newSurvey.tree_photos);
+  }
+  if (newSurvey.defect_photos) {
+    newSurvey.defect_photos = transformPhotos(newSurvey.defect_photos);
+  }
+  return newSurvey;
+};
+
+const transformTree = (tree) => {
+  if (!tree) return tree;
+  const newTree = { ...tree };
+  if (newTree.surveys && newTree.surveys.length > 0) {
+    newTree.surveys = newTree.surveys.map(transformSurvey);
+  }
+  return newTree;
+};
 
 export const useTreeStore = defineStore("tree", {
   state: () => ({
     trees: [],
     loading: false,
   }),
+
   getters: {
     getTrees: (state) => state.trees,
   },
+
   actions: {
+    async _refetchTree(treeId) {
+      try {
+        const response = await treeService.getTreeById(treeId);
+        const updatedTree = transformTree(response.data);
+        const index = this.trees.findIndex((t) => t.id === updatedTree.id);
+        if (index !== -1) {
+          this.trees.splice(index, 1, updatedTree);
+        }
+        return updatedTree;
+      } catch (error) {
+        console.error(`Ошибка при пере-загрузке дерева ${treeId}:`, error);
+        const uiStore = useUiStore();
+        uiStore.showInfoDialog(
+          "Ошибка",
+          "Не удалось обновить данные о дереве."
+        );
+      }
+    },
+
     async fetchTrees() {
       this.loading = true;
       try {
         const response = await treeService.getTrees();
-        this.trees = response.data;
+        this.trees = response.data.map(transformTree);
       } catch (error) {
         console.error("Ошибка при загрузке деревьев:", error);
         const uiStore = useUiStore();
-        uiStore.showInfoDialog("Ошибка", "Не удалось загрузить данные о деревьях.");
+        uiStore.showInfoDialog(
+          "Ошибка",
+          "Не удалось загрузить данные о деревьях."
+        );
       } finally {
         this.loading = false;
       }
     },
+
     async createTree(treeData) {
       const uiStore = useUiStore();
       this.loading = true;
       try {
         await treeService.createTree(treeData);
-        // После создания дерева, вместо полного обновления списка, 
-        // можно было бы просто добавить новый элемент в state.
-        // Но для простоты и надежности пока оставим так.
-        await this.fetchTrees(); 
+        await this.fetchTrees();
         uiStore.closePanel();
         uiStore.showInfoDialog("Успех", "Новое растение успешно добавлено.");
       } catch (error) {
         console.error("Ошибка при создании дерева:", error);
         const errorDetail = error.response?.data?.detail || "Произошла ошибка";
         uiStore.showInfoDialog("Ошибка сохранения", errorDetail);
-        throw error; 
+        throw error;
       } finally {
         this.loading = false;
       }
@@ -50,9 +104,10 @@ export const useTreeStore = defineStore("tree", {
       this.loading = true;
       try {
         const response = await treeService.updateTree(treeData.id, treeData);
-        const index = this.trees.findIndex(t => t.id === treeData.id);
+        const updatedTree = transformTree(response.data);
+        const index = this.trees.findIndex((t) => t.id === updatedTree.id);
         if (index !== -1) {
-          this.trees.splice(index, 1, response.data);
+          this.trees.splice(index, 1, updatedTree);
         }
         uiStore.closePanel();
         uiStore.showInfoDialog("Успех", "Данные о растении обновлены.");
@@ -63,6 +118,54 @@ export const useTreeStore = defineStore("tree", {
         throw error;
       } finally {
         this.loading = false;
+      }
+    },
+
+    async createSurvey(surveyData) {
+      const uiStore = useUiStore();
+      this.loading = true;
+      try {
+        const response = await surveyService.createSurvey(surveyData);
+        const createdSurvey = response.data;
+        await this._refetchTree(createdSurvey.tree_id);
+        uiStore.closePanel();
+        uiStore.showInfoDialog("Успех", "Новое обследование создано.");
+      } catch (error) {
+        console.error("Ошибка при создании обследования:", error);
+        uiStore.showInfoDialog("Ошибка", "Не удалось создать обследование.");
+        throw error;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async updateSurvey(surveyId, surveyData, treeId) {
+      const uiStore = useUiStore();
+      this.loading = true;
+      try {
+        await surveyService.updateSurvey(surveyId, surveyData);
+        await this._refetchTree(treeId);
+        uiStore.closePanel();
+        uiStore.showInfoDialog("Успех", "Обследование обновлено.");
+      } catch (error) {
+        console.error("Ошибка при обновлении обследования:", error);
+        uiStore.showInfoDialog("Ошибка", "Не удалось обновить обследование.");
+        throw error;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async removePhoto(photoId, treeId) {
+      const uiStore = useUiStore();
+      try {
+        await surveyService.removePhoto(photoId);
+        await this._refetchTree(treeId);
+        uiStore.showInfoDialog("Успех", "Фотография удалена.");
+      } catch (e) {
+        console.error("Ошибка при удалении фотографии:", e);
+        uiStore.showInfoDialog("Ошибка", "Не удалось удалить фотографию.");
+        throw e;
       }
     },
   },
