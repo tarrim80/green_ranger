@@ -20,6 +20,7 @@
 <script setup>
 import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
 import L from "leaflet";
+import "leaflet.markercluster";
 import "@geoman-io/leaflet-geoman-free";
 
 import { useRoute } from "vue-router";
@@ -29,6 +30,7 @@ import { useTheme } from 'vuetify';
 import BaseMap from "@/components/BaseMap.vue";
 import CreateSectorForm from "@/components/CreateSectorForm.vue";
 import TreeForm from "@/components/TreeForm.vue";
+import TreeDetails from "@/components/TreeDetails.vue";
 
 import { useAuthStore } from "@/stores/authStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -40,8 +42,10 @@ import { useTreeStore } from "@/stores/treeStore";
 
 import { useSectorsMap } from "@/composables/useSectorsMap";
 import { useMapLayout } from "@/composables/useMapLayout";
+import { useStatusDisplay } from "@/composables/useStatusDisplay.js";
 import { ROLES } from "@/constants/roles";
 import { TREE_CONDITIONS } from "@/constants/tree_conditions.js";
+import { SURVEY_STATUSES } from "@/constants/survey_statuses.js";
 import { sectorService } from "@/services/sectorService";
 import { treeService } from "@/services/treeService";
 import { generateUniqueRandomColor } from "@/utils/colorGenerator";
@@ -55,6 +59,9 @@ const sectorStore = useSectorStore();
 const teamStore = useTeamStore();
 const treeStore = useTreeStore();
 const theme = useTheme();
+const { getTreeConditionColor } = useStatusDisplay();
+
+const isAuthenticated = computed(() => authStore.isAuthenticated);
 
 const { sectorsAsGeoJSON, refreshSectors, geoJsonStyle } = useSectorsMap();
 const { panAndZoomTo } = useMapLayout();
@@ -162,73 +169,51 @@ const toggleAddTreeMode = () => {
   }
 };
 
-const handleTreeEdit = (tree) => {
-    mapStore.mapInstance.closePopup();
-    const props = {
-      initialData: tree,
-      onSave: (treeData) => treeStore.updateTree(treeData),
-    };
-    uiStore.openPanel(TreeForm, "Редактирование растения", props);
+const handleTreeClick = (tree) => {
+  const props = { tree };
+  uiStore.openPanel(TreeDetails, 'Информация о растении', props);
 };
 
-const createTreePopupContent = (tree) => {
-    const container = L.DomUtil.create('div');
-    container.innerHTML = `<b>${tree.species}</b><br>${tree.description || ''}`;
+const lightenColor = (hex, percent) => {
+  hex = hex.replace(/^#/, '');
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
 
-    const userRole = authStore.userRole;
-    const currentUserId = authStore.currentUser?.id;
-    
-    const sector = sectorStore.getSectors.find(s => s.id === tree.sector_id);
-    const isCurator = sector && sector.curator.id === currentUserId;
-    const isAdmin = userRole === ROLES.ADMIN;
-    const isCreator = tree.author?.id === currentUserId;
+  const newR = Math.min(255, r + (255 - r) * (percent / 100));
+  const newG = Math.min(255, g + (255 - g) * (percent / 100));
+  const newB = Math.min(255, b + (255 - b) * (percent / 100));
 
-    const canEdit = isAdmin || isCurator || isCreator;
-
-    if (canEdit) {
-        const buttonContainer = L.DomUtil.create('div', 'mt-2 text-right', container);
-        const editIcon = L.DomUtil.create('i', 'mdi mdi-pencil', buttonContainer);
-        editIcon.title = 'Редактировать';
-        editIcon.style.fontSize = '20px';
-        editIcon.style.cursor = 'pointer';
-        editIcon.style.color = theme.global.current.value.colors.primary;
-
-        L.DomEvent.on(editIcon, 'click', (e) => {
-            L.DomEvent.stop(e);
-            handleTreeEdit(tree);
-        });
-    }
-
-    return container;
+  return `#${Math.round(newR).toString(16).padStart(2, '0')}${Math.round(newG).toString(16).padStart(2, '0')}${Math.round(newB).toString(16).padStart(2, '0')}`;
 };
 
-const getTreeMarkerColor = (tree) => {
-    if (tree.is_emergency) {
-        return '#E53935'; // Red
-    }
-
-    switch (tree.condition) {
-        case TREE_CONDITIONS.HEALTHY:
-            return '#4CAF50'; // Green
-        case TREE_CONDITIONS.WEAKENED:
-            return '#AFB42B'; // Lime
-        case TREE_CONDITIONS.OPPRESSED:
-            return '#FFEB3B'; // Yellow
-        case TREE_CONDITIONS.DRYING:
-            return '#FB8C00'; // Orange
-        case TREE_CONDITIONS.DEAD:
-            return '#A1887F'; // Light Brown
-        case TREE_CONDITIONS.REMOVED:
-            return '#9E9E9E'; // Grey
-        default:
-            return '#009688'; // Default Teal (theme primary)
-    }
+const getLatestSurvey = (surveys) => {
+  if (!surveys || surveys.length === 0) {
+    return null;
+  }
+  return [...surveys].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
 };
 
-const createColoredMarkerIcon = (color) => {
+const getLatestApprovedSurvey = (surveys) => {
+  if (!surveys || surveys.length === 0) {
+    return null;
+  }
+  const approvedSurveys = surveys.filter(s => s.survey_status === SURVEY_STATUSES.APPROVED);
+  if (approvedSurveys.length === 0) {
+    return null;
+  }
+  return approvedSurveys.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+};
+
+
+
+const createColoredMarkerIcon = (color, isApproved = false) => {
+  const strokeColor = isApproved ? lightenColor(color, 60) : '#FFFFFF';
+  const centerDotColor = isApproved ? color : '#FFFFFF';
+
   const markerHtml = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32">
-    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="${color}" stroke="#fff" stroke-width="1"/>
-    <circle cx="12" cy="9" r="2.5" fill="#fff"/>
+    <circle cx="12" cy="12" r="6" fill="${color}" stroke="${strokeColor}" stroke-width="1.5"/>
+    <circle cx="12" cy="12" r="2" fill="${centerDotColor}"/>
   </svg>`;
 
   return L.icon({
@@ -260,15 +245,38 @@ watch(() => mapStore.mapInstance, (newMapInstance) => {
       toggleManagementFeatures(isManagementMode.value);
 
       if (!treeMarkerLayer) {
-        treeMarkerLayer = L.layerGroup().addTo(newMapInstance);
+        treeMarkerLayer = L.markerClusterGroup().addTo(newMapInstance);
         watch(() => treeStore.getTrees, (newTrees) => {
           if (treeMarkerLayer) {
             treeMarkerLayer.clearLayers();
             newTrees.forEach(tree => {
-              const color = getTreeMarkerColor(tree);
-              const icon = createColoredMarkerIcon(color);
+              const latestSurvey = getLatestSurvey(tree.surveys);
+              const isApproved = latestSurvey && latestSurvey.survey_status === SURVEY_STATUSES.APPROVED;
+              let color;
+              if (tree.is_emergency) {
+                color = '#E53935';
+              } else {
+                color = getTreeConditionColor(tree.condition);
+              }
+              const icon = createColoredMarkerIcon(color, isApproved);
               const marker = L.marker(tree.location.coordinates.slice().reverse(), { icon });
-              marker.bindPopup(() => createTreePopupContent(tree));
+              if (isAuthenticated.value) {
+                marker.on('click', () => handleTreeClick(tree));
+              } else {
+                const latestApprovedSurvey = getLatestApprovedSurvey(tree.surveys);
+                let popupContent = `<b>${tree.species}</b><br>Состояние: ${tree.condition || 'не указано'}`;
+
+                if (latestApprovedSurvey) {
+                    popupContent += `<hr><b>Последнее обследование:</b><br>
+                        Дата: ${new Date(latestApprovedSurvey.created_at).toLocaleDateString()}<br>
+                        Обновлено: ${new Date(latestApprovedSurvey.updated_at).toLocaleDateString()}<br>
+                        Автор: ${latestApprovedSurvey.author?.fullname || 'не указан'}<br>
+                        Дефектов: ${latestApprovedSurvey.defects?.length || 0}`;
+                } else {
+                    popupContent += `<br><br><i>Одобренных обследований нет.</i>`;
+                }
+                marker.bindPopup(popupContent);
+              }
               treeMarkerLayer.addLayer(marker);
             });
           }
