@@ -154,6 +154,10 @@ class SurveyService:
         """Проверяет возможность изменения статуса обследования."""
         if not new_status:
             return
+
+        if survey_db not in survey_db.tree.surveys:
+            survey_db.tree.surveys.append(survey_db)
+
         all_surveys = sorted(
             survey_db.tree.surveys, key=attrgetter("created_at")
         )

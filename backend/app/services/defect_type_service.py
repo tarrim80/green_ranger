@@ -53,6 +53,7 @@ class DefectTypeService(UpdateObjMixin):
             new_defect_type = DefectType(**new_data)
             async with atomic_transaction(session=self.repo.session):
                 self.repo.session.add(instance=new_defect_type)
+                await self.repo.session.flush()
                 await self.photo_service.create_photo_batch(
                     photos_data=photos_data, defect_type_id=new_defect_type.id
                 )
@@ -90,7 +91,7 @@ class DefectTypeService(UpdateObjMixin):
         paths_image_to_delete = []
         for image in defect_type_db.images:
             paths_defect_type_image = await self.photo_service._stage_deletion(
-                photo_id=image.id
+                photo=image
             )
             paths_image_to_delete.extend(paths_defect_type_image)
         await self.repo.remove(id=defect_type_db.id)
