@@ -62,17 +62,20 @@
                 accept="image/*"
                 class="d-none"
             ></v-file-input>
-            <v-btn @click="triggerFileInput">
-                <v-icon left>mdi-camera</v-icon>
-                <v-icon>mdi-plus</v-icon>
-                Добавить фото
+              <v-btn
+              @click="triggerFileInput"
+              title="Добавить фото"
+              >
+              <v-icon left>mdi-camera</v-icon>
+              <v-icon>mdi-plus</v-icon>
             </v-btn>
+            
         </v-col>
         <v-col cols="12" v-if="form.newPhotos.length > 0">
              <div class="d-flex flex-wrap ga-2">
                 <v-chip
                     v-for="(file, index) in form.newPhotos"
-                    :key="index"
+                    :key="`${file.name}-${file.lastModified}`"
                     closable
                     @click:close="removeNewPhoto(index)"
                 >

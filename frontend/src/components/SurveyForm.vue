@@ -90,50 +90,66 @@
             variant="outlined"
             class="mb-4"
           ></v-textarea>
-
-          <v-row v-if="isEditMode && form.existingPhotos.length > 0">
-            <v-col cols="12" class="py-1">
-              <p class="text-subtitle-2">Текущие фото</p>
-            </v-col>
-            <v-col
-              v-for="photo in form.existingPhotos"
-              :key="photo.id"
-              cols="auto"
+        </v-col>
+      </v-row>
+      <v-row v-if="isEditMode && form.existingPhotos.length > 0">
+        <v-col cols="12" class="py-1">
+          <p class="text-subtitle-2">Текущие фото</p>
+        </v-col>
+        <v-col
+          v-for="photo in form.existingPhotos"
+          :key="photo.id"
+          cols="auto"
+        >
+          <div class="thumbnail-container">
+            <v-img
+              :src="photo.thumbnail_path"
+              width="100"
+              height="100"
+              aspect-ratio="1"
+              cover
+              class="rounded border"
+            ></v-img>
+            <v-btn
+              icon
+              size="x-small"
+              class="delete-btn"
+              @click="handleDeletePhoto(photo.id)"
+              title="Удалить фото"
             >
-              <div class="thumbnail-container">
-                <v-img
-                  :src="photo.thumbnail_path"
-                  width="100"
-                  height="100"
-                  aspect-ratio="1"
-                  cover
-                  class="rounded border"
-                ></v-img>
-                <v-btn
-                  icon
-                  size="x-small"
-                  class="delete-btn"
-                  @click="handleDeletePhoto(photo.id)"
-                  title="Удалить фото"
-                >
-                  <v-icon>mdi-close-circle</v-icon>
-                </v-btn>
-              </div>
-            </v-col>
-          </v-row>
-
+              <v-icon>mdi-close-circle</v-icon>
+            </v-btn>
+          </div>
+        </v-col>
+      </v-row>
+      <v-row align="center">
+        <v-col cols="12">
           <v-file-input
-            v-model="form.newPhotos"
-            :label="isEditMode ? 'Добавить новые фото' : 'Фотографии общего вида'"
-            :rules="[rules.requiredPhotos]"
-            multiple
-            chips
-            accept="image/*"
-            density="compact"
-            hide-details="auto"
-            variant="outlined"
-            class="mt-4"
-          ></v-file-input>
+                ref="fileInput"
+                v-model="newlySelectedFiles"
+                multiple
+                accept="image/*"
+                class="d-none"
+            ></v-file-input>  
+          <v-btn
+              @click="triggerFileInput"
+              title="Добавить фото"
+              >
+              <v-icon left>mdi-camera</v-icon>
+              <v-icon>mdi-plus</v-icon>
+            </v-btn>
+        </v-col>
+        <v-col cols="12" v-if="form.newPhotos.length > 0">
+             <div class="d-flex flex-wrap ga-2">
+                <v-chip
+                    v-for="(file, index) in form.newPhotos"
+                    :key="`${file.name}-${file.lastModified}`"
+                    closable
+                    @click:close="removeNewPhoto(index)"
+                >
+                    {{ file.name }}
+                </v-chip>
+            </div>
         </v-col>
       </v-row>
     </v-container>
@@ -175,6 +191,8 @@ const props = defineProps({
 const uiStore = useUiStore();
 const authStore = useAuthStore();
 const formRef = ref(null);
+const fileInput = ref(null);
+const newlySelectedFiles = ref([]);
 
 const isEditMode = computed(() => !!props.initialData);
 
@@ -197,6 +215,20 @@ const form = reactive({
   existingPhotos: [],
   tree_id: props.treeId,
 });
+
+watch(newlySelectedFiles, (selection) => {
+  if (selection.length > 0) {
+    form.newPhotos.push(...selection);
+    newlySelectedFiles.value = []; 
+  }
+});
+
+const triggerFileInput = () => {
+  fileInput.value.click();
+};
+const removeNewPhoto = (index) => {
+  form.newPhotos.splice(index, 1);
+};
 
 watch(() => props.initialData, (data) => {
   if (data) {
