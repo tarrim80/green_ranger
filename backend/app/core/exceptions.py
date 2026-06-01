@@ -186,6 +186,9 @@ class ExceptionDetails:
     CANNOT_UPDATE_COMPLETED_SURVEYS = (
         "Нельзя изменить завершённое обследование."
     )
+    CANNOT_CREATE_SURVEY_FOR_REMOVED_TREE = (
+        "Нельзя создать обследование - растение удалено."
+    )
     FAILED_CREATE_DEFECT_TYPE = "Ошибка при создании вида дефекта"
     FAILED_UPLOAD_PHOTO = "Ошибка при загрузке и привязке фото"
     FAILED_CREATE_RECORD = "Ошибка при записи в базу данных"

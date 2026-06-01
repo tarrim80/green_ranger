@@ -1,29 +1,30 @@
 import os
-from operator import attrgetter
 from pathlib import Path
 
 from fastapi import Depends, UploadFile
 
 from app.core.exceptions import (
     ExceptionDetails,
-    NotAllowedError,
     SurveyCreationError,
     SurveyRemovingError,
     SurveyUpdatingError,
 )
 from app.core.transaction_manager import atomic_transaction
-from app.models import Survey
+from app.models import Survey, Tree
 from app.repositories.survey import SurveyRepository
-from app.schemas import SurveyCreate, SurveyStatusEnum, SurveyUpdate
+from app.schemas import (
+    SurveyCreate,
+    SurveyUpdate,
+)
 from app.services.photo_service import PhotoService
 from app.services.survey_defect_service import SurveyDefectService
 from app.services.tree_service import TreeService
-from app.utils.photo_uploader import save_uploaded_images
-
-TRANSIENT_STATUSES = (
-    SurveyStatusEnum.ON_REVIEW,
-    SurveyStatusEnum.NEEDS_CORRECTION,
+from app.services.validators import (
+    validate_status_transition,
+    validate_survey_not_completed,
+    validate_tree_not_removed,
 )
+from app.utils.photo_uploader import save_uploaded_images
 
 
 class SurveyService:
@@ -57,10 +58,12 @@ class SurveyService:
         self,
         survey_in: SurveyCreate,
         files: list[UploadFile],
+        tree_db: Tree,
     ) -> Survey:
         """Создает новое обследование с привязкой фотографий."""
         saved_file_paths = []
         try:
+            await validate_tree_not_removed(tree_db=tree_db)
             photos_data, saved_file_paths = await save_uploaded_images(
                 files=files
             )
@@ -100,14 +103,14 @@ class SurveyService:
         saved_file_paths = []
         photos_data = []
         try:
-            await self._validate_survey_not_completed(survey_db=survey_db)
+            await validate_survey_not_completed(survey_db=survey_db)
             if files:
                 photos_data, saved_file_paths = await save_uploaded_images(
                     files=files
                 )
             update_data = obj_in.model_dump(exclude_unset=True)
             new_status = obj_in.survey_status
-            await self._validate_status_transition(
+            await validate_status_transition(
                 survey_db=survey_db, new_status=new_status
             )
 
@@ -140,42 +143,6 @@ class SurveyService:
             raise SurveyUpdatingError(
                 f"{ExceptionDetails.FAILED_UPDATE_RECORD}: {e}"
             ) from e
-
-    async def _validate_survey_not_completed(self, survey_db) -> None:
-        """Проверяет обследование на завершённость."""
-        if survey_db.survey_status not in TRANSIENT_STATUSES:
-            raise NotAllowedError(
-                ExceptionDetails.CANNOT_UPDATE_COMPLETED_SURVEYS
-            )
-
-    async def _validate_status_transition(
-        self, survey_db: Survey, new_status: SurveyStatusEnum | None
-    ) -> None:
-        """Проверяет возможность изменения статуса обследования."""
-        if not new_status:
-            return
-
-        if survey_db not in survey_db.tree.surveys:
-            survey_db.tree.surveys.append(survey_db)
-
-        all_surveys = sorted(
-            survey_db.tree.surveys, key=attrgetter("created_at")
-        )
-        current_index = all_surveys.index(survey_db)
-        if new_status == SurveyStatusEnum.APPROVED:
-            previous_surveys = all_surveys[:current_index]
-            if any(
-                s.survey_status in TRANSIENT_STATUSES for s in previous_surveys
-            ):
-                raise NotAllowedError(
-                    ExceptionDetails.PREVIOUS_SURVEYS_NOT_COMPLETED
-                )
-        if new_status in TRANSIENT_STATUSES:
-            is_last = current_index == len(all_surveys) - 1
-            if not is_last:
-                raise NotAllowedError(
-                    ExceptionDetails.CANNOT_RESET_STATUS_FOR_OLD_SURVEY
-                )
 
     async def _stage_deletion(self, survey_db: Survey) -> list[Path]:
         """

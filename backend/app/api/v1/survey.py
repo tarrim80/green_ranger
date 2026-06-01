@@ -121,6 +121,7 @@ async def create_survey(
     survey_db = await service.create_with_photos(
         survey_in=survey_in,
         files=files,
+        tree_db=tree_db,
     )
     return SurveyRead.model_validate(obj=survey_db)
 
