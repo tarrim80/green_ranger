@@ -9,13 +9,19 @@ from app.core.constants import DEFAULT_LIMIT
 from app.core.db import get_async_session
 from app.models import Survey, SurveyDefect, Tree
 from app.repositories.base import BaseRepository
-from app.schemas import SurveyDefectCreate, SurveyDefectUpdate
-from app.schemas.survey_defect import SurveyDefectFilter
+from app.schemas import (
+    SurveyDefectCreate,
+    SurveyDefectFilter,
+    SurveyDefectUpdate,
+)
 
 
 class SurveyDefectRepository(
     BaseRepository[
-        SurveyDefect, SurveyDefectCreate, SurveyDefectUpdate, SurveyDefectFilter
+        SurveyDefect,
+        SurveyDefectCreate,
+        SurveyDefectUpdate,
+        SurveyDefectFilter,
     ]
 ):
     """
@@ -43,7 +49,9 @@ class SurveyDefectRepository(
         if filters.survey_id is not None:
             conditions.append(self.model.survey_id == filters.survey_id)
         if filters.defect_type_id is not None:
-            conditions.append(self.model.defect_type_id == filters.defect_type_id)
+            conditions.append(
+                self.model.defect_type_id == filters.defect_type_id
+            )
         return conditions
 
     async def get_all_by_survey_id(

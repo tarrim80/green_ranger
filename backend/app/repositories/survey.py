@@ -9,8 +9,7 @@ from app.core.constants import DEFAULT_LIMIT
 from app.core.db import get_async_session
 from app.models import Survey, SurveyDefect, Tree
 from app.repositories.base import BaseRepository
-from app.schemas import SurveyCreate, SurveyUpdate
-from app.schemas.survey import SurveyFilter
+from app.schemas import SurveyCreate, SurveyFilter, SurveyUpdate
 
 
 class SurveyRepository(

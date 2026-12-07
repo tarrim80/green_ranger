@@ -24,12 +24,14 @@ from app.schemas.sector import (
 )
 from app.schemas.survey import (
     SurveyCreate,
+    SurveyFilter,
     SurveyRead,
     SurveyShortRead,
     SurveyUpdate,
 )
 from app.schemas.survey_defect import (
     SurveyDefectCreate,
+    SurveyDefectFilter,
     SurveyDefectRead,
     SurveyDefectUpdate,
 )
@@ -60,8 +62,10 @@ all_schemas = [
     SectorRead,
     SectorShortRead,
     SurveyRead,
+    SurveyFilter,
     SurveyShortRead,
     SurveyDefectRead,
+    SurveyDefectFilter,
     TeamRead,
     TeamShortRead,
     TreeRead,
@@ -71,6 +75,8 @@ all_schemas = [
     TreeCreate,
     TreeCreateWithAuthor,
     TreeUpdate,
+    TreeUpdate,
+    TreeFilter,
 ]
 
 
