@@ -41,7 +41,7 @@
 
     <side-panel-form-layout v-if="uiStore.isPanelOpen" />
 
-    <v-main>
+    <v-main :class="{ 'pb-bottom-panel': uiStore.isBottomPanelOpen }">
        <router-view v-slot="{ Component, route }">
         <div v-if="route.meta.isMapView" style="height: 100%; width: 100%;">
           <component :is="Component" />
@@ -50,6 +50,14 @@
           <component :is="Component" />
         </v-container>
       </router-view>
+
+      <v-bottom-navigation
+        v-if="uiStore.isBottomPanelOpen"
+        class="bottom-panel"
+        elevation="2"
+      >
+        <component :is="uiStore.bottomPanelComponent" v-bind="uiStore.bottomPanelProps" />
+      </v-bottom-navigation>
     </v-main>
   </v-layout>
 </template>
@@ -116,5 +124,19 @@ if (params.get("logout") === "1") {
 }
 .fade-out-leave-to {
   opacity: 0;
+}
+
+.bottom-panel {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  z-index: 999; /* Ensure it's above other content but below side panel */
+  max-height: 33vh;
+  overflow-y: auto;
+}
+
+.pb-bottom-panel {
+  padding-bottom: 33vh;
 }
 </style>

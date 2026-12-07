@@ -8,6 +8,11 @@ export const useUiStore = defineStore("ui", {
     panelProps: {},
     panelTitle: "",
 
+    isBottomPanelOpen: false,
+    bottomPanelComponent: null,
+    bottomPanelProps: {},
+    bottomPanelTitle: "",
+
     isInfoDialogOpen: false,
     infoDialogTitle: "",
     infoDialogText: "",
@@ -35,6 +40,19 @@ export const useUiStore = defineStore("ui", {
       this.panelProps = {};
       this.panelTitle = "";
       this.isFormDirty = false;
+    },
+
+    openBottomPanel(component, title, props = {}) {
+      this.bottomPanelComponent = markRaw(component);
+      this.bottomPanelTitle = title;
+      this.bottomPanelProps = props;
+      this.isBottomPanelOpen = true;
+    },
+    closeBottomPanel() {
+      this.isBottomPanelOpen = false;
+      this.bottomPanelComponent = null;
+      this.bottomPanelProps = {};
+      this.bottomPanelTitle = "";
     },
 
     updatePanelProps(props) {

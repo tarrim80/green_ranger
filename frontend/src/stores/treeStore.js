@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { treeService } from "@/services/treeService";
 import { surveyService } from "@/services/surveyService";
+import { surveyDefectService } from "@/services/surveyDefectService";
 import { useUiStore } from "./uiStore";
 import { getFullUrl } from "@/utils/url";
 
@@ -19,8 +20,11 @@ const transformSurvey = (survey) => {
   if (newSurvey.tree_photos) {
     newSurvey.tree_photos = transformPhotos(newSurvey.tree_photos);
   }
-  if (newSurvey.defect_photos) {
-    newSurvey.defect_photos = transformPhotos(newSurvey.defect_photos);
+  if (newSurvey.survey_defects) {
+    newSurvey.survey_defects = newSurvey.survey_defects.map(defect => ({
+      ...defect,
+      photos: transformPhotos(defect.photos)
+    }));
   }
   return newSurvey;
 };
@@ -166,6 +170,53 @@ export const useTreeStore = defineStore("tree", {
         console.error("Ошибка при удалении фотографии:", e);
         uiStore.showInfoDialog("Ошибка", "Не удалось удалить фотографию.");
         throw e;
+      }
+    },
+
+    async createDefect(defectData, treeId) {
+      const uiStore = useUiStore();
+      this.loading = true;
+      try {
+        await surveyDefectService.createDefect(defectData);
+        await this._refetchTree(treeId);
+        uiStore.closePanel();
+        uiStore.showInfoDialog("Успех", "Дефект успешно добавлен.");
+      } catch (error) {
+        console.error("Ошибка при создании дефекта:", error);
+        uiStore.showInfoDialog("Ошибка", "Не удалось добавить дефект.");
+        throw error;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async updateDefect(defectId, defectData, treeId) {
+      const uiStore = useUiStore();
+      this.loading = true;
+      try {
+        await surveyDefectService.updateDefect(defectId, defectData);
+        await this._refetchTree(treeId);
+        uiStore.closePanel();
+        uiStore.showInfoDialog("Успех", "Данные о дефекте обновлены.");
+      } catch (error) {
+        console.error("Ошибка при обновлении дефекта:", error);
+        uiStore.showInfoDialog("Ошибка", "Не удалось обновить дефект.");
+        throw error;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async deleteDefect(defectId, treeId) {
+      const uiStore = useUiStore();
+      try {
+        await surveyDefectService.deleteDefect(defectId);
+        await this._refetchTree(treeId);
+        uiStore.showInfoDialog("Успех", "Дефект удален.");
+      } catch (error) {
+        console.error("Ошибка при удалении дефекта:", error);
+        uiStore.showInfoDialog("Ошибка", "Не удалось удалить дефект.");
+        throw error;
       }
     },
   },

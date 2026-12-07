@@ -170,6 +170,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSectorStore } from '@/stores/sectorStore';
 import { ROLES } from '@/constants/roles';
 import { useStatusDisplay } from '@/composables/useStatusDisplay.js';
+import { TREE_CONDITIONS } from '@/constants/tree_conditions';
 
 import TreeForm from "@/components/TreeForm.vue";
 import SurveyForm from "@/components/SurveyForm.vue";
@@ -214,7 +215,9 @@ const latestPhotos = computed(() => {
 
 const canAddContent = computed(() => {
   const userRole = authStore.userRole;
-  return userRole === ROLES.ADMIN || userRole === ROLES.CURATOR || userRole === ROLES.VOLUNTEER;
+  const isAccessUser = userRole === ROLES.ADMIN || userRole === ROLES.CURATOR || userRole === ROLES.VOLUNTEER;
+  const isTreeNotRemoved = props.tree.condition !== TREE_CONDITIONS.REMOVED;
+  return isAccessUser && isTreeNotRemoved;
 });
 
 const canEditTree = computed(() => {
@@ -224,7 +227,8 @@ const canEditTree = computed(() => {
   const isCurator = sector && sector.curator.id === currentUserId;
   const isAdmin = userRole === ROLES.ADMIN;
   const isCreator = props.tree.author?.id === currentUserId;
-  return isAdmin || isCurator || isCreator;
+  const isTreeNotRemoved = props.tree.condition !== TREE_CONDITIONS.REMOVED;
+  return isAdmin || isCurator || isCreator && isTreeNotRemoved;
 });
 
 const { getSurveyStatusProps, getTreeConditionColor } = useStatusDisplay();

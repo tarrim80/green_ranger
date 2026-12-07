@@ -271,7 +271,7 @@ watch(() => mapStore.mapInstance, (newMapInstance) => {
                         Дата: ${new Date(latestApprovedSurvey.created_at).toLocaleDateString()}<br>
                         Обновлено: ${new Date(latestApprovedSurvey.updated_at).toLocaleDateString()}<br>
                         Автор: ${latestApprovedSurvey.author?.fullname || 'не указан'}<br>
-                        Дефектов: ${latestApprovedSurvey.defects?.length || 0}`;
+                        Дефектов: ${latestApprovedSurvey.survey_defects?.length || 0}`;
                 } else {
                     popupContent += `<br><br><i>Одобренных обследований нет.</i>`;
                 }
