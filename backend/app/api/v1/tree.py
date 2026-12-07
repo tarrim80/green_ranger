@@ -13,7 +13,13 @@ from app.core.permissions import (
 )
 from app.core.user import current_user
 from app.models import Sector, Tree, User
-from app.schemas import TreeCreate, TreeCreateWithAuthor, TreeRead, TreeUpdate
+from app.schemas import (
+    TreeCreate,
+    TreeCreateWithAuthor,
+    TreeFilter,
+    TreeRead,
+    TreeUpdate,
+)
 from app.services.tree_service import TreeService
 
 router = APIRouter()
@@ -28,8 +34,9 @@ router = APIRouter()
 )
 async def get_all_trees(
     service: TreeService = Depends(),
+    filters: TreeFilter = Depends(),
 ) -> list[TreeRead]:
-    trees_db = await service.get_all_trees()
+    trees_db = await service.get_all_trees(filters=filters)
     return [TreeRead.model_validate(obj=tree_db) for tree_db in trees_db]
 
 

@@ -15,7 +15,12 @@ from app.core.transaction_manager import atomic_transaction
 from app.models import Sector, Survey, Tree
 from app.repositories.sector import SectorRepository
 from app.repositories.tree import TreeRepository
-from app.schemas import SurveyStatusEnum, TreeCreateWithAuthor, TreeUpdate
+from app.schemas import (
+    SurveyStatusEnum,
+    TreeCreateWithAuthor,
+    TreeFilter,
+    TreeUpdate,
+)
 
 
 class TreeService:
@@ -29,9 +34,11 @@ class TreeService:
         self.repo = repo
         self.sector_repo = sector_repo
 
-    async def get_all_trees(self) -> list[Tree]:
+    async def get_all_trees(
+        self, filters: TreeFilter | None = None
+    ) -> list[Tree]:
         """Получает список всех растений."""
-        trees_db = await self.repo.get_multi()
+        trees_db = await self.repo.get_multi(filters=filters)
         return list(trees_db)
 
     async def get_trees_by_sector_id(self, sector_id: int) -> list[Tree]:

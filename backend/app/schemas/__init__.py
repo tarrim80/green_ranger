@@ -1,3 +1,4 @@
+from app.schemas.base import NoFilter
 from app.schemas.defect_type import (
     DefectTypeCreate,
     DefectTypeRead,
@@ -10,7 +11,11 @@ from app.schemas.enums import (
     SurveyStatusEnum,
     TreeConditionEnum,
 )
-from app.schemas.photo import PhotoCreate, PhotoRead, PhotoUpdate
+from app.schemas.photo import (
+    PhotoCreate,
+    PhotoRead,
+    PhotoUpdate,
+)
 from app.schemas.sector import (
     SectorCreate,
     SectorRead,
@@ -28,15 +33,26 @@ from app.schemas.survey_defect import (
     SurveyDefectRead,
     SurveyDefectUpdate,
 )
-from app.schemas.team import TeamCreate, TeamRead, TeamShortRead, TeamUpdate
+from app.schemas.team import (
+    TeamCreate,
+    TeamRead,
+    TeamShortRead,
+    TeamUpdate,
+)
 from app.schemas.tree import (
     TreeCreate,
     TreeCreateWithAuthor,
+    TreeFilter,
     TreeRead,
     TreeShortRead,
     TreeUpdate,
 )
-from app.schemas.user import UserCreate, UserRead, UserShortRead, UserUpdate
+from app.schemas.user import (
+    UserCreate,
+    UserRead,
+    UserShortRead,
+    UserUpdate,
+)
 
 all_schemas = [
     DefectTypeRead,

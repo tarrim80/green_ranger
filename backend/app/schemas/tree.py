@@ -6,13 +6,13 @@ from geojson_pydantic import Point
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.defaults import TreeDefaults
+from app.schemas.enums import TreeConditionEnum
 from app.utils.geometry_converter import geometry_to_dict
 
 if TYPE_CHECKING:
     from app.schemas import (
         SectorShortRead,
         SurveyRead,
-        TreeConditionEnum,
         UserShortRead,
     )
 
@@ -143,3 +143,16 @@ class TreeShortRead(BaseModel):
     is_emergency: Annotated[bool, TREE_FIELDS_CONFIG["is_emergency"]]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class TreeFilter(BaseModel):
+    """Схема для фильтрации деревьев."""
+
+    species: Annotated[str | None, TREE_FIELDS_CONFIG["species"]] = None
+    condition: Annotated[
+        "TreeConditionEnum|None", TREE_FIELDS_CONFIG["condition"]
+    ] = None
+    sector_id: Annotated[int | None, TREE_FIELDS_CONFIG["sector_id"]] = None
+    is_emergency: Annotated[
+        bool | None, TREE_FIELDS_CONFIG["is_emergency"]
+    ] = None

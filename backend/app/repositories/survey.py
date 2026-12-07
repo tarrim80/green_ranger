@@ -1,7 +1,7 @@
-from typing import Annotated, Sequence
+from typing import Annotated, Any, Sequence
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -9,10 +9,12 @@ from app.core.constants import DEFAULT_LIMIT
 from app.core.db import get_async_session
 from app.models import Survey, SurveyDefect, Tree
 from app.repositories.base import BaseRepository
-from app.schemas import SurveyCreate, SurveyUpdate
+from app.schemas import NoFilter, SurveyCreate, SurveyUpdate
 
 
-class SurveyRepository(BaseRepository[Survey, SurveyCreate, SurveyUpdate]):
+class SurveyRepository(
+    BaseRepository[Survey, SurveyCreate, SurveyUpdate, NoFilter]
+):
     """Репозиторий для работы с моделью обследований."""
 
     model = Survey
@@ -24,6 +26,10 @@ class SurveyRepository(BaseRepository[Survey, SurveyCreate, SurveyUpdate]):
         ],
     ) -> None:
         super().__init__(session=session)
+
+    def _build_filter_conditions(self, filters: NoFilter) -> list[Any]:
+        """Метод для построения списка условий SQLAlchemy для NoFilter."""
+        return []
 
     async def get(self, id: int) -> Survey | None:
         """Получает обследование по ID с загрузкой связанных сущностей."""
@@ -50,7 +56,10 @@ class SurveyRepository(BaseRepository[Survey, SurveyCreate, SurveyUpdate]):
         return result.scalar_one_or_none()
 
     async def get_multi(
-        self, skip: int = 0, limit: int = DEFAULT_LIMIT
+        self,
+        filters: NoFilter | None = None,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> Sequence[Survey]:
         """Получает список обследований с загрузкой связанных сущностей."""
         statement = (
@@ -70,9 +79,13 @@ class SurveyRepository(BaseRepository[Survey, SurveyCreate, SurveyUpdate]):
                     SurveyDefect.defect_type
                 )
             )
-            .offset(offset=skip)
-            .limit(limit=limit)
         )
+        if filters:
+            conditions = self._build_filter_conditions(filters=filters)
+            if conditions:
+                statement = statement.where(and_(*conditions))
+
+        statement = statement.offset(offset=skip).limit(limit=limit)
         result = await self.session.execute(statement=statement)
         return result.scalars().all()
 

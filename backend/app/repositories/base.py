@@ -1,7 +1,8 @@
-from typing import Generic, Sequence, Type, TypeVar
+from abc import ABC, abstractmethod
+from typing import Any, Generic, Sequence, Type, TypeVar
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_LIMIT
@@ -10,9 +11,10 @@ from app.models.base import VerboseModel
 TModel = TypeVar("TModel", bound=VerboseModel)
 TCreate = TypeVar("TCreate", bound=BaseModel)
 TUpdate = TypeVar("TUpdate", bound=BaseModel)
+TFilter = TypeVar("TFilter", bound=BaseModel)
 
 
-class BaseRepository(Generic[TModel, TCreate, TUpdate]):
+class BaseRepository(ABC, Generic[TModel, TCreate, TUpdate, TFilter]):
     """Базовый репозиторий для CRUD-операций."""
 
     model: Type[TModel]
@@ -20,6 +22,15 @@ class BaseRepository(Generic[TModel, TCreate, TUpdate]):
     def __init__(self, session: AsyncSession) -> None:
         """Инициализирует репозиторий с сессией базы данных."""
         self.session = session
+
+    @abstractmethod
+    def _build_filter_conditions(self, filters: TFilter) -> list[Any]:
+        """
+        Метод для построения списка условий SQLAlchemy на основе
+        Pydantic-схемы фильтров.
+        Должен быть реализован в дочерних репозиториях.
+        """
+        pass
 
     async def get(self, id: int) -> TModel | None:
         """Получает один объект по его идентификатору."""
@@ -29,12 +40,20 @@ class BaseRepository(Generic[TModel, TCreate, TUpdate]):
         return result.scalar_one_or_none()
 
     async def get_multi(
-        self, skip: int = 0, limit: int = DEFAULT_LIMIT
+        self,
+        filters: TFilter | None = None,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> Sequence[TModel]:
-        """Получает список объектов с пагинацией."""
-        result = await self.session.execute(
-            statement=select(self.model).offset(offset=skip).limit(limit=limit)
-        )
+        """Получает список объектов с пагинацией и опциональной фильтрацией."""
+
+        statement = select(self.model)
+        if filters:
+            conditions = self._build_filter_conditions(filters=filters)
+            if conditions:
+                statement = statement.where(and_(*conditions))
+        statement = statement.offset(offset=skip).limit(limit=limit)
+        result = await self.session.execute(statement)
         return result.scalars().all()
 
     async def get_by_ids(self, ids: list[int]) -> list[TModel]:

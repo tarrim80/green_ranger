@@ -1,20 +1,20 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.services.validators import validate_photo_links
 from app.core.db import get_async_session
-from app.models import Photo
-from app.models import Survey, Tree, SurveyDefect
-
+from app.models import Photo, Survey, SurveyDefect, Tree
 from app.repositories.base import BaseRepository
-from app.schemas import PhotoCreate, PhotoUpdate
+from app.schemas import NoFilter, PhotoCreate, PhotoUpdate
+from app.services.validators import validate_photo_links
 
 
-class PhotoRepository(BaseRepository[Photo, PhotoCreate, PhotoUpdate]):
+class PhotoRepository(
+    BaseRepository[Photo, PhotoCreate, PhotoUpdate, NoFilter]
+):
     """Репозиторий для работы с моделью фотографий."""
 
     model = Photo
@@ -26,6 +26,10 @@ class PhotoRepository(BaseRepository[Photo, PhotoCreate, PhotoUpdate]):
         ],
     ) -> None:
         super().__init__(session=session)
+
+    def _build_filter_conditions(self, filters: NoFilter) -> list[Any]:
+        """Метод для построения списка условий SQLAlchemy для NoFilter."""
+        return []
 
     async def get(self, id: int) -> Photo | None:
         """Получает фото по ID с загрузкой связанных сущностей."""

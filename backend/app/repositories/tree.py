@@ -1,20 +1,19 @@
-from typing import Annotated, Sequence
+from typing import Annotated, Any, Sequence
 
 from fastapi import Depends
 from geoalchemy2.functions import ST_Contains
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.constants import DEFAULT_LIMIT
 from app.core.db import get_async_session
-from app.core.exceptions import ExceptionDetails
 from app.models import Sector, Survey, SurveyDefect, Tree
 from app.repositories.base import BaseRepository
-from app.schemas import TreeCreate, TreeUpdate
+from app.schemas import TreeCreate, TreeFilter, TreeUpdate
 
 
-class TreeRepository(BaseRepository[Tree, TreeCreate, TreeUpdate]):
+class TreeRepository(BaseRepository[Tree, TreeCreate, TreeUpdate, TreeFilter]):
     """Репозиторий для работы с моделью растений (деревьев)."""
 
     model = Tree
@@ -26,6 +25,18 @@ class TreeRepository(BaseRepository[Tree, TreeCreate, TreeUpdate]):
         ],
     ) -> None:
         super().__init__(session=session)
+
+    def _build_filter_conditions(self, filters: TreeFilter) -> list[Any]:
+        conditions = []
+        if filters.species:
+            conditions.append(self.model.species.ilike(f"%{filters.species}%"))
+        if filters.condition:
+            conditions.append(self.model.condition == filters.condition)
+        if filters.sector_id:
+            conditions.append(self.model.sector_id == filters.sector_id)
+        if filters.is_emergency is not None:
+            conditions.append(self.model.is_emergency == filters.is_emergency)
+        return conditions
 
     async def get_all_by_sector_id(self, sector_id: int) -> Sequence[Tree]:
         """Получает все растения для конкретного учетного участка."""
@@ -97,11 +108,14 @@ class TreeRepository(BaseRepository[Tree, TreeCreate, TreeUpdate]):
         return result.scalar_one_or_none()
 
     async def get_multi(
-        self, skip: int = 0, limit: int = DEFAULT_LIMIT
+        self,
+        filters: TreeFilter | None = None,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> Sequence[Tree]:
         """Получает список растений с загрузкой обследований."""
-        result = await self.session.execute(
-            statement=select(self.model)
+        statement = (
+            select(self.model)
             .options(selectinload(self.model.sector))
             .options(selectinload(self.model.author))
             .options(selectinload(self.model.surveys))
@@ -128,9 +142,14 @@ class TreeRepository(BaseRepository[Tree, TreeCreate, TreeUpdate]):
             .options(
                 selectinload(self.model.surveys).selectinload(Survey.author)
             )
-            .offset(offset=skip)
-            .limit(limit=limit)
         )
+        if filters:
+            conditions = self._build_filter_conditions(filters=filters)
+            if conditions:
+                statement = statement.where(and_(*conditions))
+
+        statement = statement.offset(offset=skip).limit(limit=limit)
+        result = await self.session.execute(statement=statement)
         return result.scalars().all()
 
     async def check_location_in_sector(
