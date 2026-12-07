@@ -28,6 +28,7 @@ from app.schemas import (
     SurveyDefectUpdate,
 )
 from app.schemas.defaults import SurveyDefectDefaults
+from app.schemas.survey_defect import SurveyDefectFilter
 from app.services.photo_service import PhotoService
 from app.services.survey_defect_service import SurveyDefectService
 
@@ -42,8 +43,9 @@ router = APIRouter()
 )
 async def get_all_survey_defects(
     service: SurveyDefectService = Depends(),
+    filters: SurveyDefectFilter = Depends(),
 ) -> list[SurveyDefectRead]:
-    defects_db = await service.get_all_defects()
+    defects_db = await service.get_all_defects(filters=filters)
     return [
         SurveyDefectRead.model_validate(obj=defect_db)
         for defect_db in defects_db

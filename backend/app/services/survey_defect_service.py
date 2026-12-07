@@ -15,6 +15,7 @@ from app.repositories.survey import SurveyRepository
 from app.repositories.survey_defect import SurveyDefectRepository
 from app.repositories.tree import TreeRepository
 from app.schemas import SurveyDefectCreate, SurveyDefectUpdate
+from app.schemas.survey_defect import SurveyDefectFilter
 from app.services.mixins.base_update import UpdateObjMixin
 from app.services.photo_service import PhotoService
 from app.utils.photo_uploader import save_uploaded_images
@@ -31,9 +32,11 @@ class SurveyDefectService(UpdateObjMixin):
         self.repo = repo
         self.photo_service = photo_service
 
-    async def get_all_defects(self) -> list[SurveyDefect]:
+    async def get_all_defects(
+        self, filters: SurveyDefectFilter | None = None
+    ) -> list[SurveyDefect]:
         """Получает список всех дефектов."""
-        defects_db = await self.repo.get_multi()
+        defects_db = await self.repo.get_multi(filters=filters)
         return list(defects_db)
 
     async def get_defects_by_survey_id(

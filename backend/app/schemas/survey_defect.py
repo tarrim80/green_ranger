@@ -97,3 +97,17 @@ class SurveyDefectRead(BaseModel):
     ]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SurveyDefectFilter(BaseModel):
+    """Схема для фильтрации дефектов обследований."""
+
+    status: Annotated[
+        DefectStatusEnum | None, SURVEY_DEFECT_FIELDS_CONFIG["defect_status"]
+    ] = None
+    survey_id: Annotated[
+        int | None, SURVEY_DEFECT_FIELDS_CONFIG["survey_id"], Field(gt=0)
+    ] = None
+    defect_type_id: Annotated[
+        int | None, SURVEY_DEFECT_FIELDS_CONFIG["defect_type_id"], Field(gt=0)
+    ] = None
