@@ -9,11 +9,12 @@ from app.core.constants import DEFAULT_LIMIT
 from app.core.db import get_async_session
 from app.models import Survey, SurveyDefect, Tree
 from app.repositories.base import BaseRepository
-from app.schemas import NoFilter, SurveyCreate, SurveyUpdate
+from app.schemas import SurveyCreate, SurveyUpdate
+from app.schemas.survey import SurveyFilter
 
 
 class SurveyRepository(
-    BaseRepository[Survey, SurveyCreate, SurveyUpdate, NoFilter]
+    BaseRepository[Survey, SurveyCreate, SurveyUpdate, SurveyFilter]
 ):
     """Репозиторий для работы с моделью обследований."""
 
@@ -27,9 +28,17 @@ class SurveyRepository(
     ) -> None:
         super().__init__(session=session)
 
-    def _build_filter_conditions(self, filters: NoFilter) -> list[Any]:
-        """Метод для построения списка условий SQLAlchemy для NoFilter."""
-        return []
+    def _build_filter_conditions(self, filters: SurveyFilter) -> list[Any]:
+        """Метод для построения списка условий SQLAlchemy для SurveyFilter."""
+        conditions: list[Any] = []
+        if filters.status is not None:
+            conditions.append(self.model.survey_status == filters.status)
+        if filters.tree_id is not None:
+            conditions.append(self.model.tree_id == filters.tree_id)
+        if filters.author_id is not None:
+            conditions.append(self.model.author_id == filters.author_id)
+
+        return conditions
 
     async def get(self, id: int) -> Survey | None:
         """Получает обследование по ID с загрузкой связанных сущностей."""
@@ -57,7 +66,7 @@ class SurveyRepository(
 
     async def get_multi(
         self,
-        filters: NoFilter | None = None,
+        filters: SurveyFilter | None = None,
         skip: int = 0,
         limit: int = DEFAULT_LIMIT,
     ) -> Sequence[Survey]:

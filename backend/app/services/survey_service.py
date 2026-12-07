@@ -16,6 +16,7 @@ from app.schemas import (
     SurveyCreate,
     SurveyUpdate,
 )
+from app.schemas.survey import SurveyFilter
 from app.services.photo_service import PhotoService
 from app.services.survey_defect_service import SurveyDefectService
 from app.services.tree_service import TreeService
@@ -44,9 +45,10 @@ class SurveyService:
 
     async def get_all_surveys(
         self,
+        filters: SurveyFilter | None = None,
     ) -> list[Survey]:
         """Получает список всех обследований."""
-        surveys_db = await self.repo.get_multi()
+        surveys_db = await self.repo.get_multi(filters)
         return list(surveys_db)
 
     async def get_surveys_by_tree_id(self, tree_id: int) -> list[Survey]:

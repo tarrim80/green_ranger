@@ -140,3 +140,17 @@ class SurveyRead(SurveyShortRead):
     survey_defects: Annotated[
         list["SurveyDefectRead"], SURVEY_FIELDS_CONFIG["survey_defects"]
     ]
+
+
+class SurveyFilter(BaseModel):
+    """Схема для фильтрации обследований."""
+
+    status: Annotated[
+        SurveyStatusEnum | None, SURVEY_FIELDS_CONFIG["survey_status"]
+    ] = None
+    tree_id: Annotated[
+        int | None, SURVEY_FIELDS_CONFIG["tree_id"], Field(gt=0)
+    ] = None
+    author_id: Annotated[
+        int | None, SURVEY_FIELDS_CONFIG["author_id"], Field(gt=0)
+    ] = None

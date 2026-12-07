@@ -30,6 +30,7 @@ from app.schemas import (
     TreeConditionEnum,
 )
 from app.schemas.defaults import SurveyDefaults
+from app.schemas.survey import SurveyFilter
 from app.services.survey_service import SurveyService
 
 router = APIRouter()
@@ -44,8 +45,9 @@ router = APIRouter()
 )
 async def get_all_surveys(
     service: SurveyService = Depends(),
+    filters: SurveyFilter = Depends(),
 ) -> list[SurveyRead]:
-    surveys_db = await service.get_all_surveys()
+    surveys_db = await service.get_all_surveys(filters=filters)
     return [
         SurveyRead.model_validate(obj=survey_db) for survey_db in surveys_db
     ]
