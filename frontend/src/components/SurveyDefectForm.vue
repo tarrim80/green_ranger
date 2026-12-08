@@ -1,5 +1,6 @@
 <template>
   <v-form ref="formRef" @submit.prevent="save">
+    <h2 class="text-subtitle-1 px-4 pt-3">{{ isEditMode ? 'Редактирование дефекта' : 'Новый дефект' }}</h2>
     <v-container>
       <v-row>
         <v-col cols="12">
@@ -13,6 +14,7 @@
             hide-details="auto"
             variant="outlined"
             class="mb-4"
+            :disabled="isEditMode"
             :rules="[rules.required]"
           ></v-select>
 
@@ -62,6 +64,7 @@
                   icon
                   size="x-small"
                   class="delete-btn"
+                  :disabled="saving || form.existingPhotos.length === 1"
                   @click="handleDeletePhoto(photo.id)"
                   title="Удалить фото"
                 >
@@ -88,23 +91,18 @@
     </v-container>
     <v-card-actions class="px-4">
       <v-spacer></v-spacer>
-      <v-btn variant="text" @click="cancel">Отмена</v-btn>
-      <v-btn color="primary" variant="flat" type="submit">Сохранить</v-btn>
+      <v-btn variant="text" :disabled="saving" @click="emit('close')">Отмена</v-btn>
+      <v-btn color="primary" variant="flat" type="submit" :loading="saving">Сохранить</v-btn>
     </v-card-actions>
   </v-form>
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue';
-import { useUiStore } from '@/stores/uiStore';
 import { useDefectTypeStore } from '@/stores/defectTypeStore';
 import { DEFECT_STATUSES } from '@/constants/defect_statuses.js';
 
 const props = defineProps({
-  surveyId: {
-    type: Number,
-    required: true,
-  },
   initialData: {
     type: Object,
     default: null,
@@ -119,41 +117,36 @@ const props = defineProps({
   },
 });
 
-const uiStore = useUiStore();
+const emit = defineEmits(['close', 'saved']);
 const defectTypeStore = useDefectTypeStore();
 const formRef = ref(null);
+const saving = ref(false);
 
 const isEditMode = computed(() => !!props.initialData);
 
 const form = reactive({
-  id: null,
   defect_type_id: null,
   description: '',
   defect_status: DEFECT_STATUSES.ACTIVE,
   newPhotos: [],
   existingPhotos: [],
-  survey_id: props.surveyId,
 });
 
 const defectTypes = computed(() => defectTypeStore.getDefectTypes);
 
 watch(() => props.initialData, (data) => {
   if (data) {
-    form.id = data.id;
     form.defect_type_id = data.defect_type.id;
     form.description = data.description;
     form.defect_status = data.defect_status;
     form.newPhotos = [];
     form.existingPhotos = data.photos || [];
-    form.survey_id = data.survey_id;
   } else {
-    form.id = null;
     form.defect_type_id = null;
     form.description = '';
     form.defect_status = DEFECT_STATUSES.ACTIVE;
     form.newPhotos = [];
     form.existingPhotos = [];
-    form.survey_id = props.surveyId;
   }
 }, { immediate: true, deep: true });
 
@@ -175,39 +168,45 @@ const statusOptions = computed(() =>
   Object.values(DEFECT_STATUSES).map(value => ({ value: value, text: value }))
 );
 
-const handleDeletePhoto = (photoId) => {
-  form.existingPhotos = form.existingPhotos.filter(p => p.id !== photoId);
-  props.onDeletePhoto(photoId);
+const handleDeletePhoto = async (photoId) => {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    await props.onDeletePhoto(photoId);
+    form.existingPhotos = form.existingPhotos.filter(p => p.id !== photoId);
+  } catch {
+    return;
+  } finally {
+    saving.value = false;
+  }
 };
 
 const save = async () => {
-  if (!formRef.value) return;
+  if (!formRef.value || saving.value) return;
   const { valid } = await formRef.value.validate();
   if (!valid) return;
 
-  const formData = new FormData();
-
-  if (form.newPhotos && form.newPhotos.length > 0) {
-    for (const photo of form.newPhotos) {
-      formData.append('files', photo);
+  saving.value = true;
+  try {
+    if (isEditMode.value) {
+      await props.onSave({
+        description: form.description ?? '',
+        defect_status: form.defect_status,
+        files: form.newPhotos,
+      });
+    } else {
+      const data = new FormData();
+      data.append('defect_type_id', form.defect_type_id);
+      if (form.description) data.append('description', form.description);
+      form.newPhotos.forEach(file => data.append('files', file));
+      await props.onSave(data, form.defect_status);
     }
+    emit('saved');
+  } catch {
+    return;
+  } finally {
+    saving.value = false;
   }
-
-  Object.keys(form).forEach(key => {
-    if (key !== 'newPhotos' && key !== 'existingPhotos' && key !== 'id') {
-      const value = form[key];
-      if (value !== null && value !== undefined) {
-        formData.append(key, value);
-      }
-    }
-  });
-
-  props.onSave(formData);
-  uiStore.closeBottomPanel();
-};
-
-const cancel = () => {
-  uiStore.closeBottomPanel();
 };
 </script>
 

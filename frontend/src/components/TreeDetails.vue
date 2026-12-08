@@ -83,6 +83,15 @@
             >
               <template #append>
                 <v-btn
+                  v-if="latestSurvey.survey_defects?.length || canAddDefect(latestSurvey)"
+                  :icon="latestSurvey.survey_defects?.length ? 'mdi-format-list-bulleted' : 'mdi-plus'"
+                  :aria-label="latestSurvey.survey_defects?.length ? 'Показать дефекты' : 'Добавить дефект'"
+                  :title="latestSurvey.survey_defects?.length ? 'Показать дефекты' : 'Добавить дефект'"
+                  variant="text"
+                  size="small"
+                  @click="onDefectAction(latestSurvey)"
+                />
+                <v-btn
                   v-if="canEditSurvey(latestSurvey)"
                   @click="onEditSurvey(latestSurvey)"
                   icon="mdi-pencil"
@@ -124,6 +133,15 @@
                     style="background-color: #ededed;"
                   >
                     <template #append>
+                      <v-btn
+                        v-if="survey.survey_defects?.length || canAddDefect(survey)"
+                        :icon="survey.survey_defects?.length ? 'mdi-format-list-bulleted' : 'mdi-plus'"
+                        :aria-label="survey.survey_defects?.length ? 'Показать дефекты' : 'Добавить дефект'"
+                        :title="survey.survey_defects?.length ? 'Показать дефекты' : 'Добавить дефект'"
+                        variant="text"
+                        size="small"
+                        @click="onDefectAction(survey)"
+                      />
                       <v-btn
                         v-if="canEditSurvey(survey)"
                         @click="onEditSurvey(survey)"
@@ -171,10 +189,13 @@ import { useSectorStore } from '@/stores/sectorStore';
 import { ROLES } from '@/constants/roles';
 import { useStatusDisplay } from '@/composables/useStatusDisplay.js';
 import { TREE_CONDITIONS } from '@/constants/tree_conditions';
+import { SURVEY_STATUSES } from '@/constants/survey_statuses';
 
 import TreeForm from "@/components/TreeForm.vue";
 import SurveyForm from "@/components/SurveyForm.vue";
 import PhotoGallery from "@/components/PhotoGallery.vue";
+import SurveyDefectForm from "@/components/SurveyDefectForm.vue";
+import SurveyDefectTable from "@/components/SurveyDefectTable.vue";
 
 const props = defineProps({
   tree: {
@@ -190,9 +211,14 @@ const sectorStore = useSectorStore();
 
 const isGalleryOpen = ref(false);
 
+const currentTree = computed(() =>
+  treeStore.getTrees.find(item => item.id === props.tree.id) ?? props.tree
+);
+
 const sortedSurveys = computed(() => {
-  if (!props.tree || !props.tree.surveys) return [];
-  return [...props.tree.surveys].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  return [...(currentTree.value.surveys ?? [])].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at)
+  );
 });
 
 const latestSurvey = computed(() => {
@@ -238,13 +264,76 @@ const canEditSurvey = (survey) => {
   if (userRole === ROLES.ADMIN || userRole === ROLES.CURATOR) {
     return true;
   }
-  if (userRole === ROLES.VOLUNTEER && survey.author_id === authStore.currentUser?.id) {
+  if (userRole === ROLES.VOLUNTEER && survey.author?.id === authStore.currentUser?.id) {
     return (
       survey.survey_status === SURVEY_STATUSES.ON_REVIEW ||
       survey.survey_status === SURVEY_STATUSES.NEEDS_CORRECTION
     );
   }
   return false;
+};
+
+const canManageDefects = (survey) => {
+  if (authStore.userRole === ROLES.CURATOR) {
+    const sectorId = props.tree.sector?.id ?? props.tree.sector_id;
+    const sector = sectorStore.getSectors.find(item => item.id === sectorId);
+    return sector?.curator?.id === authStore.currentUser?.id && !!sector?.curator;
+  }
+  return canEditSurvey(survey);
+};
+
+const canAddDefect = survey =>
+  survey.survey_status === SURVEY_STATUSES.NEEDS_CORRECTION && canManageDefects(survey);
+
+const onDefectAction = (survey) => {
+  if (survey.survey_defects?.length) {
+    showDefects(survey);
+  } else {
+    openDefectForm(survey);
+  }
+};
+
+const showDefects = (survey) => {
+  const treeId = props.tree.id;
+  const canEdit = canManageDefects(survey);
+  uiStore.openBottomPanel(SurveyDefectTable, "Дефекты обследования", {
+    getDefects: () => {
+      const tree = treeStore.getTrees.find(item => item.id === treeId);
+      return tree?.surveys?.find(item => item.id === survey.id)?.survey_defects
+        ?? survey.survey_defects ?? [];
+    },
+    canEdit,
+    canAdd: canAddDefect(survey),
+    canDelete: canEdit && [ROLES.ADMIN, ROLES.CURATOR].includes(authStore.userRole),
+    onAdd: () => openDefectForm(survey),
+    onEdit: defect => openDefectForm(survey, defect),
+    onDelete: defect => uiStore.showConfirmDialog({
+      title: "Удаление дефекта",
+      text: "Удалить выбранный дефект и его фотографии?",
+      onConfirm: async () => {
+        try {
+          await treeStore.deleteDefect(defect.id, treeId);
+        } catch {
+          return;
+        }
+      },
+    }),
+    onClose: () => uiStore.closeBottomPanel(),
+  });
+};
+
+const openDefectForm = (survey, defect = null) => {
+  if (!defect && !canAddDefect(survey)) return;
+  const treeId = props.tree.id;
+  uiStore.openBottomPanel(SurveyDefectForm, defect ? "Редактирование дефекта" : "Новый дефект", {
+    initialData: defect,
+    onSave: defect
+      ? data => treeStore.updateDefect(defect.id, data, treeId)
+      : (data, status) => treeStore.createDefect(survey.id, data, status, treeId),
+    onDeletePhoto: photoId => treeStore.removePhoto(photoId, treeId),
+    onClose: () => survey.survey_defects?.length ? showDefects(survey) : uiStore.closeBottomPanel(),
+    onSaved: () => showDefects(survey),
+  });
 };
 
 const openGallery = () => {

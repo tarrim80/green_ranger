@@ -173,13 +173,12 @@ export const useTreeStore = defineStore("tree", {
       }
     },
 
-    async createDefect(defectData, treeId) {
+    async createDefect(surveyId, defectData, status, treeId) {
       const uiStore = useUiStore();
       this.loading = true;
       try {
-        await surveyDefectService.createDefect(defectData);
+        await surveyDefectService.createDefect(surveyId, defectData, status);
         await this._refetchTree(treeId);
-        uiStore.closePanel();
         uiStore.showInfoDialog("Успех", "Дефект успешно добавлен.");
       } catch (error) {
         console.error("Ошибка при создании дефекта:", error);
@@ -196,7 +195,6 @@ export const useTreeStore = defineStore("tree", {
       try {
         await surveyDefectService.updateDefect(defectId, defectData);
         await this._refetchTree(treeId);
-        uiStore.closePanel();
         uiStore.showInfoDialog("Успех", "Данные о дефекте обновлены.");
       } catch (error) {
         console.error("Ошибка при обновлении дефекта:", error);

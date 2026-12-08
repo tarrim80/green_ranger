@@ -51,13 +51,12 @@
         </v-container>
       </router-view>
 
-      <v-bottom-navigation
+      <div
         v-if="uiStore.isBottomPanelOpen"
         class="bottom-panel"
-        elevation="2"
       >
         <component :is="uiStore.bottomPanelComponent" v-bind="uiStore.bottomPanelProps" />
-      </v-bottom-navigation>
+      </div>
     </v-main>
   </v-layout>
 </template>
@@ -131,9 +130,15 @@ if (params.get("logout") === "1") {
   bottom: 0;
   left: 0;
   width: 100%;
-  z-index: 999; /* Ensure it's above other content but below side panel */
+  z-index: 1500;
   max-height: 33vh;
   overflow-y: auto;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 -2px 8px rgb(0 0 0 / 18%);
+}
+
+.bottom-panel:not(:has(> *)) {
+  display: none;
 }
 
 .pb-bottom-panel {

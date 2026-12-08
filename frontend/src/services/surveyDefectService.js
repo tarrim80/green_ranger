@@ -1,27 +1,26 @@
 import api from './api';
 
 export const surveyDefectService = {
-  createDefect(defectData) {
-    return api.post('/survey_defects/', defectData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+  createDefect(surveyId, defectData, status) {
+    return api.postForm(`/surveys/${surveyId}/defects`, defectData, {
+      params: { defect_status: status },
     });
   },
 
-  updateDefect(defectId, defectData) {
-    return api.patch(`/survey_defects/${defectId}/`, defectData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+  async updateDefect(defectId, { description, defect_status, files }) {
+    await api.patch(`/defects/${defectId}`, { description, defect_status });
+    if (files.length) {
+      const photos = new FormData();
+      files.forEach(file => photos.append('files', file));
+      await api.postForm(`/defects/${defectId}/photos`, photos);
+    }
   },
 
   deleteDefect(defectId) {
-    return api.delete(`/survey_defects/${defectId}/`);
+    return api.delete(`/defects/${defectId}`);
   },
 
   getDefectById(defectId) {
-    return api.get(`/survey_defects/${defectId}/`);
+    return api.get(`/defects/${defectId}`);
   },
 };
