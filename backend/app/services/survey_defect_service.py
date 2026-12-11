@@ -96,7 +96,7 @@ class SurveyDefectService(UpdateObjMixin):
         paths_photo_to_delete = []
         for photo in defect_db.photos:
             paths_defect_photo = await self.photo_service._stage_deletion(
-                photo_id=photo.id
+                photo=photo
             )
             paths_photo_to_delete.extend(paths_defect_photo)
         await self.repo.remove(id=defect_db.id)
