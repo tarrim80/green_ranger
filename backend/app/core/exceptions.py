@@ -186,6 +186,9 @@ class ExceptionDetails:
     CANNOT_UPDATE_COMPLETED_SURVEYS = (
         "Нельзя изменить завершённое обследование."
     )
+    CANNOT_UPDATE_RESOLVED_DEFECT = (
+        "Волонтёр не может изменять устранённый дефект"
+    )
     CANNOT_CREATE_SURVEY_FOR_REMOVED_TREE = (
         "Нельзя создать обследование - растение удалено."
     )

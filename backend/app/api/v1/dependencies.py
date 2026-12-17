@@ -251,11 +251,13 @@ async def check_sector_modification_access(
 
 
 async def check_photo_uploading_access(
-    defect_type_id: int | None = None,
-    survey_id: int | None = None,
-    survey_defect_id: int | None = None,
+    defect_type_id: int | None = Form(default=None),
+    survey_id: int | None = Form(default=None),
+    survey_defect_id: int | None = Form(default=None),
     user: User = Depends(dependency=current_user),
-) -> None:
+    survey_repo: SurveyRepository = Depends(),
+    defect_repo: SurveyDefectRepository = Depends(),
+) -> SurveyDefect | None:
     """Проверяет доступ к загрузке фотографии."""
 
     if defect_type_id:
@@ -264,12 +266,20 @@ async def check_photo_uploading_access(
             raise PermissionDenniedError(ExceptionDetails.NO_RIGHT_FOR_ACTION)
 
     if survey_id:
-        survey = await get_survey_db(survey_id=survey_id)
-        await check_survey_modification_access(survey=survey)
+        survey = await get_survey_db(
+            survey_id=survey_id, survey_repo=survey_repo
+        )
+        await check_survey_modification_access(survey=survey, user=user)
 
     if survey_defect_id:
-        survey_defect = await get_survey_defect_db(defect_id=survey_defect_id)
-        await check_survey_defect_modification_access(defect=survey_defect)
+        survey_defect = await get_survey_defect_db(
+            defect_id=survey_defect_id, defect_repo=defect_repo
+        )
+        await check_survey_defect_modification_access(
+            defect=survey_defect, user=user
+        )
+        return survey_defect
+    return None
 
 
 async def check_photo_deletion_access(

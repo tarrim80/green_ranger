@@ -13,21 +13,24 @@ from app.api.v1.dependencies import (
     get_survey_db,
     get_survey_defect_db,
 )
+from app.core.exceptions import ExceptionDetails, PermissionDenniedError
 from app.core.permissions import (
     IsCurator,
     IsVolunteer,
     permission_dependency,
 )
+from app.core.user import current_user
 from app.models import Survey
 from app.models.survey_defect import SurveyDefect
+from app.models.user import User
 from app.schemas import (
-    DefectStatusEnum,
     PhotoRead,
     SurveyDefectCreate,
     SurveyDefectRead,
     SurveyDefectUpdate,
 )
 from app.schemas.defaults import SurveyDefectDefaults
+from app.schemas.enums import DefectStatusEnum, RoleEnum
 from app.schemas.survey_defect import SurveyDefectFilter
 from app.services.photo_service import PhotoService
 from app.services.survey_defect_service import SurveyDefectService
@@ -98,7 +101,6 @@ async def create_defect(
     survey_db: Survey = Depends(dependency=get_survey_db),
     defect_type_id: int = Form(default=...),
     description: str | None = Form(default=None),
-    defect_status: DefectStatusEnum = SurveyDefectDefaults.DEFECT_STATUS,
     files: list[UploadFile] = File(default=...),
     service: SurveyDefectService = Depends(),
 ) -> SurveyDefectRead:
@@ -106,7 +108,7 @@ async def create_defect(
         survey_id=survey_db.id,
         defect_type_id=defect_type_id,
         description=description,
-        defect_status=defect_status,
+        defect_status=SurveyDefectDefaults.DEFECT_STATUS,
     )
     survey_defect_db = await service.create_with_photos(
         survey_defect_in=survey_defect_in, files=files
@@ -130,10 +132,19 @@ async def add_photos_to_defect(
     files: list[UploadFile],
     defect: SurveyDefect = Depends(dependency=get_survey_defect_db),
     service: PhotoService = Depends(),
+    user: User = Depends(current_user),
 ) -> list[PhotoRead]:
+    if (
+        user.role == RoleEnum.VOLUNTEER
+        and defect.defect_status == DefectStatusEnum.RESOLVED
+    ):
+        raise PermissionDenniedError(
+            ExceptionDetails.CANNOT_UPDATE_RESOLVED_DEFECT
+        )
     photos = await service.upload_and_link_photos(
         files=files,
         survey_defect_id=defect.id,
+        defect_to_reactivate=defect if user.role == RoleEnum.VOLUNTEER else None,
     )
     return [PhotoRead.model_validate(photo) for photo in photos]
 
@@ -152,7 +163,17 @@ async def update_defect(
     defect_in: SurveyDefectUpdate,
     defect_db: SurveyDefect = Depends(dependency=get_survey_defect_db),
     service: SurveyDefectService = Depends(),
+    user: User = Depends(current_user),
 ) -> SurveyDefectRead:
+    if user.role == RoleEnum.VOLUNTEER:
+        if defect_db.defect_status == DefectStatusEnum.RESOLVED:
+            raise PermissionDenniedError(
+                ExceptionDetails.CANNOT_UPDATE_RESOLVED_DEFECT
+            )
+        if "description" not in defect_in.model_fields_set:
+            return SurveyDefectRead.model_validate(defect_db)
+        defect_in.defect_status = SurveyDefectDefaults.DEFECT_STATUS
+
     defect_update_db = await service.update_defect(
         obj_in=defect_in,
         defect_db=defect_db,

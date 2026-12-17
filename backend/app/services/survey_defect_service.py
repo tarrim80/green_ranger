@@ -66,10 +66,13 @@ class SurveyDefectService(UpdateObjMixin):
                     photos_data=photos_data,
                     survey_defect_id=new_survey_defect.id,
                 )
-                await self.repo.session.refresh(
-                    instance=new_survey_defect, attribute_names=["photos"]
-                )
-            return new_survey_defect
+                await self.repo.session.flush()
+                created_defect = await self.repo.get(id=new_survey_defect.id)
+                if created_defect is None:
+                    raise SurveyDefectCreationError(
+                        ExceptionDetails.FAILED_CREATE_SURVEY_DEFECT
+                    )
+            return created_defect
         except Exception as e:
             for filename in saved_file_paths:
                 os.remove(filename)

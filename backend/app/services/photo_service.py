@@ -10,9 +10,10 @@ from app.core.exceptions import (
     PhotoUploadingError,
 )
 from app.core.transaction_manager import atomic_transaction
-from app.models import Photo
+from app.models import Photo, SurveyDefect
 from app.repositories.photo import PhotoRepository
 from app.schemas import PhotoCreate
+from app.schemas.defaults import SurveyDefectDefaults
 from app.services.mixins import UpdateObjMixin
 from app.utils.photo_uploader import save_uploaded_images
 
@@ -47,6 +48,7 @@ class PhotoService(UpdateObjMixin):
         defect_type_id: int | None = None,
         survey_id: int | None = None,
         survey_defect_id: int | None = None,
+        defect_to_reactivate: SurveyDefect | None = None,
     ) -> list[Photo]:
 
         saved_images_data, saved_file_paths = await save_uploaded_images(
@@ -61,6 +63,10 @@ class PhotoService(UpdateObjMixin):
                     survey_id=survey_id,
                     survey_defect_id=survey_defect_id,
                 )
+                if photos_db and defect_to_reactivate is not None:
+                    defect_to_reactivate.defect_status = (
+                        SurveyDefectDefaults.DEFECT_STATUS
+                    )
             return photos_db
 
         except Exception as e:
@@ -82,11 +88,19 @@ class PhotoService(UpdateObjMixin):
         await self.repo.remove(id=photo.id)
         return paths_photo_to_delete
 
-    async def delete_photo(self, photo: Photo) -> None:
+    async def delete_photo(
+        self,
+        photo: Photo,
+        defect_to_reactivate: SurveyDefect | None = None,
+    ) -> None:
         """Удаляет фотографию из базы данных и с диска."""
         try:
             async with atomic_transaction(session=self.repo.session):
                 paths_photo_to_delete = await self._stage_deletion(photo=photo)
+                if defect_to_reactivate is not None:
+                    defect_to_reactivate.defect_status = (
+                        SurveyDefectDefaults.DEFECT_STATUS
+                    )
             for path in paths_photo_to_delete:
                 if os.path.exists(path=path):
                     os.remove(path=path)
