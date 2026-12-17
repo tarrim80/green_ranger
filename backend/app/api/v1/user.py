@@ -58,6 +58,12 @@ async def auth_login(
             detail=ExceptionDetails.INVALID_USERNAME_OR_PASSWORD,
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=ExceptionDetails.USER_NOT_ACTIVE,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     token_type = TOKEN_TYPE
     access_token = await create_access_token(user=user)
     refresh_token = await create_refresh_token(user=user)

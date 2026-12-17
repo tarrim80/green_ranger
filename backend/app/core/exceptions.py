@@ -234,3 +234,4 @@ class ExceptionDetails:
     TREE_LOCATION_OUTSIDE_OF_SECTOR = (
         "Координаты дерева находятся вне границ указанного участка."
     )
+    USER_NOT_ACTIVE = "Указанный пользователь неактивен."
