@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class User(SQLAlchemyBaseUserTable[int], IntIdPkMixin, Base):  # type: ignore
     """Модель пользователя. Расширение FastAPI User."""
 
-    telegram_id: Mapped[int] = mapped_column(
+    telegram_id: Mapped[int | None] = mapped_column(
         BigInteger, unique=True, index=True, comment="ID Telegram"
     )
     firstname: Mapped[str] = mapped_column(
