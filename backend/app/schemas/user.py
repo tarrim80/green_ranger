@@ -66,15 +66,13 @@ class UserCreate(schemas.BaseUserCreate):
     lastname: Annotated[UserName, USER_FIELDS_CONFIG["lastname"]]
 
 
-class UserUpdate(schemas.BaseUserUpdate):
-    """Схема для обновления данных пользователя."""
+class UserProfileUpdate(schemas.BaseUserUpdate):
+    """Схема для обновления только личных данных пользователя."""
 
     firstname: Annotated[UserName | None, USER_FIELDS_CONFIG["firstname"]] = (
         None
     )
     lastname: Annotated[UserName | None, USER_FIELDS_CONFIG["lastname"]] = None
-    role: Annotated[RoleEnum | None, USER_FIELDS_CONFIG["role"]] = None
-    team_id: Annotated[int | None, USER_FIELDS_CONFIG["team_id"]] = None
 
     @field_validator("firstname", "lastname", mode="before")
     @classmethod
@@ -82,6 +80,13 @@ class UserUpdate(schemas.BaseUserUpdate):
         if value is None:
             raise ValueError("Имя и фамилия не могут быть пустыми")
         return value
+
+
+class UserUpdate(UserProfileUpdate):
+    """Схема для обновления всех данных пользователя."""
+
+    role: Annotated[RoleEnum | None, USER_FIELDS_CONFIG["role"]] = None
+    team_id: Annotated[int | None, USER_FIELDS_CONFIG["team_id"]] = None
 
 
 class UserShortRead(BaseModel):

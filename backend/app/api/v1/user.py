@@ -14,11 +14,21 @@ from app.core.config import settings
 from app.core.constants import TOKEN_TYPE
 from app.core.db import get_async_session
 from app.core.exceptions import ExceptionDetails
-from app.core.user import UserManager, fastapi_users, get_user_manager
+from app.core.user import (
+    UserManager,
+    fastapi_users,
+    get_current_user_admin,
+    get_user_manager,
+)
 from app.models import User
-from app.schemas.user import UserCreate, UserRead, UserShortRead, UserUpdate
-
-from ...schemas.enums import RoleEnum
+from app.schemas.enums import RoleEnum
+from app.schemas.user import (
+    UserCreate,
+    UserProfileUpdate,
+    UserRead,
+    UserShortRead,
+    UserUpdate,
+)
 
 bearer_scheme = HTTPBearer()
 
@@ -127,9 +137,10 @@ async def list_users(
 
 
 @user_router.patch(
-    "/{id}",
+    "/{id:int}",
     response_model=UserRead,
     description="Изменение роли и активности пользователя.",
+    dependencies=[Depends(get_current_user_admin)],
 )
 async def update_user(
     id: int,
@@ -159,7 +170,7 @@ async def update_user(
 
 user_router.include_router(
     router=fastapi_users.get_users_router(
-        user_schema=UserRead, user_update_schema=UserUpdate
+        user_schema=UserRead, user_update_schema=UserProfileUpdate
     ),
 )
 
