@@ -64,7 +64,6 @@ class UserCreate(schemas.BaseUserCreate):
     )
     firstname: Annotated[UserName, USER_FIELDS_CONFIG["firstname"]]
     lastname: Annotated[UserName, USER_FIELDS_CONFIG["lastname"]]
-    team_id: Annotated[int | None, USER_FIELDS_CONFIG["team_id"]] = None
 
 
 class UserUpdate(schemas.BaseUserUpdate):

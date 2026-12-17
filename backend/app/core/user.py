@@ -17,11 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import jwt_strategy
 from app.core.config import settings
 from app.core.db import get_async_session
+from app.core.exceptions import ExceptionDetails
 from app.models import User
-from app.schemas import UserCreate
-
-from ..schemas.enums import RoleEnum
-from .exceptions import ExceptionDetails
+from app.schemas.enums import RoleEnum
 
 
 async def get_user_db(session: AsyncSession = Depends(get_async_session)):
@@ -53,35 +51,6 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
 
     reset_password_token_secret = settings.secret
     verification_token_secret = settings.secret
-
-    async def create(
-        self,
-        user_create: schemas.BaseUserCreate,
-        safe: bool = False,
-        request: Request | None = None,
-    ) -> User:
-        """Создает нового пользователя с дополнительной логикой."""
-        if not isinstance(user_create, UserCreate):
-            return await super().create(user_create, safe, request)
-
-        await self.validate_password(user_create.password, user_create)
-
-        existing_user = await self.user_db.get_by_email(user_create.email)
-        if existing_user is not None:
-            raise exceptions.UserAlreadyExists()
-
-        user_dict = user_create.model_dump()
-        user_dict.pop("role", None)
-        password = user_dict.pop("password")
-        user_dict["hashed_password"] = self.password_helper.hash(password)
-
-        created_user = await self.user_db.create(user_dict)
-
-        self.session.add(created_user)
-        await self.session.commit()
-        await self.session.refresh(created_user)
-
-        return created_user
 
     async def validate_password(
         self,

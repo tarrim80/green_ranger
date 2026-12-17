@@ -431,7 +431,6 @@ class Seeder:
                     UserCreate(
                         email=email,
                         password="123",
-                        telegram_id=random.randint(100000, 999999),
                         firstname=fn,
                         lastname=ln,
                         is_active=True,
