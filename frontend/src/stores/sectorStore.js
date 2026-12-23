@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { sectorService } from "@/services/sectorService";
+import { loadAllPages } from "@/services/pagination";
 
 export const useSectorStore = defineStore("sector", {
   state: () => ({
@@ -16,8 +17,9 @@ export const useSectorStore = defineStore("sector", {
       }
       this.loading = true;
       try {
-        const response = await sectorService.getSectors();
-        this.sectors = response.data;
+        this.sectors = await loadAllPages((params) =>
+          sectorService.getSectors(params)
+        );
       } catch (error) {
         console.error("Ошибка при загрузке участков:", error);
       } finally {
@@ -27,8 +29,9 @@ export const useSectorStore = defineStore("sector", {
     async refreshSectors() {
       this.loading = true;
       try {
-        const response = await sectorService.getSectors();
-        this.sectors = response.data;
+        this.sectors = await loadAllPages((params) =>
+          sectorService.getSectors(params)
+        );
       } catch (error) {
         console.error("Ошибка при обновлении участков:", error);
       } finally {
