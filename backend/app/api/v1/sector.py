@@ -1,10 +1,11 @@
-from fastapi import Depends, status
+from fastapi import Depends, Query, status
 from fastapi.routing import APIRouter
 
 from app.api.v1.dependencies import (
     check_sector_modification_access,
     get_sector_db,
 )
+from app.core.constants import DEFAULT_LIMIT
 from app.core.permissions import (
     IsAdmin,
     IsCurator,
@@ -22,12 +23,17 @@ router = APIRouter()
     path="/",
     response_model=list[SectorRead],
     summary="Получение списка учетных участков",
-    description="Показывает список всех зарегистрированных участков.",
+    description=(
+        "Возвращает страницу участков. Если страница заполнена, "
+        "запросите следующую с увеличенным skip."
+    ),
 )
 async def get_all_sectors(
     service: SectorService = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
 ) -> list[SectorRead]:
-    sectors_db = await service.get_all_sectors()
+    sectors_db = await service.get_all_sectors(skip=skip, limit=limit)
     return [
         SectorRead.model_validate(obj=sector_db) for sector_db in sectors_db
     ]

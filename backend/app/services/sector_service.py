@@ -3,7 +3,7 @@ from geoalchemy2.elements import WKTElement
 from shapely.geometry import shape
 from sqlalchemy.exc import IntegrityError
 
-from app.core.constants import SRID_MERCATOR_WGS84
+from app.core.constants import DEFAULT_LIMIT, SRID_MERCATOR_WGS84
 from app.core.exceptions import (
     ExceptionDetails,
     NotAllowedError,
@@ -28,9 +28,11 @@ class SectorService:
 
     async def get_all_sectors(
         self,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> list[Sector]:
         """Получает список всех учетных участков."""
-        sectors_db = await self.repo.get_multi()
+        sectors_db = await self.repo.get_multi(skip=skip, limit=limit)
         return list(sectors_db)
 
     async def create_sector(
