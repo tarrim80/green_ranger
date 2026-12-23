@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { defectTypeService } from "@/services/defectTypeService";
+import { loadAllPages } from "@/services/pagination";
 import { getFullUrl } from "@/utils/url";
 
 const transformImagePaths = (defectType) => {
@@ -33,8 +34,10 @@ export const useDefectTypeStore = defineStore("defectType", {
       }
       this.loading = true;
       try {
-        const response = await defectTypeService.getDefectTypes();
-        this.defectTypes = response.data.map(transformImagePaths);
+        const defectTypes = await loadAllPages((params) =>
+          defectTypeService.getDefectTypes(params)
+        );
+        this.defectTypes = defectTypes.map(transformImagePaths);
       } catch (error) {
         console.error("Ошибка при загрузке видов дефектов:", error);
       } finally {
@@ -45,8 +48,10 @@ export const useDefectTypeStore = defineStore("defectType", {
     async refreshDefectTypes() {
       this.loading = true;
       try {
-        const response = await defectTypeService.getDefectTypes();
-        this.defectTypes = response.data.map(transformImagePaths);
+        const defectTypes = await loadAllPages((params) =>
+          defectTypeService.getDefectTypes(params)
+        );
+        this.defectTypes = defectTypes.map(transformImagePaths);
       } catch (error) {
         console.error("Ошибка при обновлении видов дефектов:", error);
       } finally {

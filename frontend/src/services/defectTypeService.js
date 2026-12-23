@@ -1,8 +1,8 @@
 import apiClient from "./api";
 
 export const defectTypeService = {
-  getDefectTypes() {
-    return apiClient.get("/defect-types/");
+  getDefectTypes(params = {}) {
+    return apiClient.get("/defect-types/", { params });
   },
 
   getDefectTypeById(id) {
