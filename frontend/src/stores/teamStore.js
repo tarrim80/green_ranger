@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { teamService } from "@/services/teamService";
+import { loadAllPages } from "@/services/pagination";
 
 export const useTeamStore = defineStore("team", {
   state: () => ({
@@ -16,8 +17,9 @@ export const useTeamStore = defineStore("team", {
       }
       this.loading = true;
       try {
-        const response = await teamService.getTeams();
-        this.teams = response.data;
+        this.teams = await loadAllPages((params) =>
+          teamService.getTeams(params)
+        );
       } catch (error) {
         console.error("Ошибка при загрузке команд:", error);
       } finally {
@@ -27,8 +29,9 @@ export const useTeamStore = defineStore("team", {
     async refreshTeams() {
       this.loading = true;
       try {
-        const response = await teamService.getTeams();
-        this.teams = response.data;
+        this.teams = await loadAllPages((params) =>
+          teamService.getTeams(params)
+        );
       } catch (error) {
         console.error("Ошибка при обновлении команд:", error);
       } finally {

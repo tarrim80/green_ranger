@@ -1,8 +1,8 @@
 import apiClient from "./api";
 
 export const teamService = {
-  getTeams() {
-    return apiClient.get("/teams/");
+  getTeams(params = {}) {
+    return apiClient.get("/teams/", { params });
   },
   createTeam(teamData) {
     return apiClient.post("/teams/", teamData);
