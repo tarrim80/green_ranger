@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import Depends, UploadFile
 
+from app.core.constants import DEFAULT_LIMIT
 from app.core.exceptions import (
     ExceptionDetails,
     SurveyDefectCreationError,
@@ -33,10 +34,15 @@ class SurveyDefectService(UpdateObjMixin):
         self.photo_service = photo_service
 
     async def get_all_defects(
-        self, filters: SurveyDefectFilter | None = None
+        self,
+        filters: SurveyDefectFilter | None = None,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> list[SurveyDefect]:
         """Получает список всех дефектов."""
-        defects_db = await self.repo.get_multi(filters=filters)
+        defects_db = await self.repo.get_multi(
+            filters=filters, skip=skip, limit=limit
+        )
         return list(defects_db)
 
     async def get_defects_by_survey_id(

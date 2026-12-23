@@ -3,6 +3,7 @@ from fastapi import (
     Depends,
     File,
     Form,
+    Query,
     UploadFile,
     status,
 )
@@ -13,6 +14,7 @@ from app.api.v1.dependencies import (
     get_survey_db,
     get_survey_defect_db,
 )
+from app.core.constants import DEFAULT_LIMIT
 from app.core.exceptions import ExceptionDetails, PermissionDenniedError
 from app.core.permissions import (
     IsCurator,
@@ -42,13 +44,20 @@ router = APIRouter()
     path="/defects/",
     response_model=list[SurveyDefectRead],
     summary="Получение списка всех дефектов",
-    description="Показывает список всех обнаруженных дефектов.",
+    description=(
+        "Возвращает страницу дефектов. Если страница заполнена, "
+        "запросите следующую с увеличенным skip."
+    ),
 )
 async def get_all_survey_defects(
     service: SurveyDefectService = Depends(),
     filters: SurveyDefectFilter = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
 ) -> list[SurveyDefectRead]:
-    defects_db = await service.get_all_defects(filters=filters)
+    defects_db = await service.get_all_defects(
+        filters=filters, skip=skip, limit=limit
+    )
     return [
         SurveyDefectRead.model_validate(obj=defect_db)
         for defect_db in defects_db
