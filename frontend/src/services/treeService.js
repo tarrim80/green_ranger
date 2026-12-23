@@ -1,8 +1,8 @@
 import apiClient from "./api";
 
 export const treeService = {
-  getTrees() {
-    return apiClient.get("/trees/");
+  getTrees(params = {}) {
+    return apiClient.get("/trees/", { params });
   },
   getMapTrees(bounds, skip = 0, limit = 100, signal) {
     return apiClient.get("/trees/map", {

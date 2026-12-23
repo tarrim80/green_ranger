@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { treeService } from "@/services/treeService";
+import { loadAllPages } from "@/services/pagination";
 import { surveyService } from "@/services/surveyService";
 import { surveyDefectService } from "@/services/surveyDefectService";
 import { useUiStore } from "./uiStore";
@@ -75,8 +76,10 @@ export const useTreeStore = defineStore("tree", {
     async fetchTrees() {
       this.loading = true;
       try {
-        const response = await treeService.getTrees();
-        this.trees = response.data.map(transformTree);
+        const trees = await loadAllPages((params) =>
+          treeService.getTrees(params)
+        );
+        this.trees = trees.map(transformTree);
       } catch (error) {
         console.error("Ошибка при загрузке деревьев:", error);
         const uiStore = useUiStore();
