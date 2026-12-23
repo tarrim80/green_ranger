@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import Depends, UploadFile
 
+from app.core.constants import DEFAULT_LIMIT
 from app.core.exceptions import (
     ExceptionDetails,
     SurveyCreationError,
@@ -46,9 +47,13 @@ class SurveyService:
     async def get_all_surveys(
         self,
         filters: SurveyFilter | None = None,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> list[Survey]:
         """Получает список всех обследований."""
-        surveys_db = await self.repo.get_multi(filters)
+        surveys_db = await self.repo.get_multi(
+            filters=filters, skip=skip, limit=limit
+        )
         return list(surveys_db)
 
     async def get_surveys_by_tree_id(self, tree_id: int) -> list[Survey]:

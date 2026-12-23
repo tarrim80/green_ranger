@@ -6,6 +6,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Query,
     Request,
     UploadFile,
     status,
@@ -20,6 +21,7 @@ from app.api.v1.dependencies import (
     get_tree_from_form,
     resolve_survey_status,
 )
+from app.core.constants import DEFAULT_LIMIT
 from app.core.permissions import (
     IsCurator,
     IsVolunteer,
@@ -46,14 +48,20 @@ router = APIRouter()
     path="/surveys",
     response_model=list[SurveyRead],
     summary="Получение списка обследований",
-    description="Показывает список всех обследований зарегистрированных \
-        в приложении.",
+    description=(
+        "Возвращает страницу обследований. Если страница заполнена, "
+        "запросите следующую с увеличенным skip."
+    ),
 )
 async def get_all_surveys(
     service: SurveyService = Depends(),
     filters: SurveyFilter = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
 ) -> list[SurveyRead]:
-    surveys_db = await service.get_all_surveys(filters=filters)
+    surveys_db = await service.get_all_surveys(
+        filters=filters, skip=skip, limit=limit
+    )
     return [
         SurveyRead.model_validate(obj=survey_db) for survey_db in surveys_db
     ]
