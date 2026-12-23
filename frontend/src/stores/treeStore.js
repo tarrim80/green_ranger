@@ -42,6 +42,7 @@ export const useTreeStore = defineStore("tree", {
   state: () => ({
     trees: [],
     loading: false,
+    mapRevision: 0,
   }),
 
   getters: {
@@ -49,14 +50,17 @@ export const useTreeStore = defineStore("tree", {
   },
 
   actions: {
-    async _refetchTree(treeId) {
+    async _refetchTree(treeId, refreshMap = true) {
       try {
         const response = await treeService.getTreeById(treeId);
         const updatedTree = transformTree(response.data);
         const index = this.trees.findIndex((t) => t.id === updatedTree.id);
         if (index !== -1) {
           this.trees.splice(index, 1, updatedTree);
+        } else {
+          this.trees.push(updatedTree);
         }
+        if (refreshMap) this.mapRevision++;
         return updatedTree;
       } catch (error) {
         console.error(`Ошибка при пере-загрузке дерева ${treeId}:`, error);
@@ -89,8 +93,9 @@ export const useTreeStore = defineStore("tree", {
       const uiStore = useUiStore();
       this.loading = true;
       try {
-        await treeService.createTree(treeData);
-        await this.fetchTrees();
+        const response = await treeService.createTree(treeData);
+        this.trees.push(transformTree(response.data));
+        this.mapRevision++;
         uiStore.closePanel();
         uiStore.showInfoDialog("Успех", "Новое растение успешно добавлено.");
       } catch (error) {
@@ -113,6 +118,7 @@ export const useTreeStore = defineStore("tree", {
         if (index !== -1) {
           this.trees.splice(index, 1, updatedTree);
         }
+        this.mapRevision++;
         uiStore.closePanel();
         uiStore.showInfoDialog("Успех", "Данные о растении обновлены.");
       } catch (error) {

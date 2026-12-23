@@ -2,6 +2,14 @@
   <div class="map-wrapper">
     <base-map @ready="handleMapReady">
     </base-map>
+    <div v-if="mapLoading || mapMessage" class="map-status" aria-live="polite">
+      <v-alert v-if="mapLoading" type="info" density="compact" variant="flat">
+        Загрузка растений…
+      </v-alert>
+      <v-alert v-else :type="mapError ? 'error' : 'warning'" density="compact" variant="flat">
+        {{ mapMessage }}
+      </v-alert>
+    </div>
     <div class="map-controls">
       <v-btn
         v-if="canUserAddContent"
@@ -72,10 +80,76 @@ let currentlyEditingLayer = null;
 let temporaryDrawingLayer = null;
 const isDrawing = ref(false);
 const isAddingTree = ref(false);
+const mapTrees = ref([]);
+const mapLoading = ref(false);
+const mapMessage = ref("");
+const mapError = ref(false);
+const MAP_PAGE_SIZE = 100;
+const MAP_MARKER_LIMIT = 500;
+let mapLoadTimer = null;
+let mapLoadController = null;
+let mapLoadVersion = 0;
 let originalGeometryString = null;
 
 const handleMapReady = (map) => {
   mapStore.setMapInstance(map);
+  map.on("moveend", scheduleMapLoad);
+  scheduleMapLoad();
+};
+
+const scheduleMapLoad = () => {
+  clearTimeout(mapLoadTimer);
+  mapLoadController?.abort();
+  const version = ++mapLoadVersion;
+  mapLoadTimer = setTimeout(() => loadVisibleTrees(version), 200);
+};
+
+const loadVisibleTrees = async (version) => {
+  const map = mapStore.mapInstance;
+  if (!map) return;
+  const view = map.getBounds();
+  const crossesWorldEdge = view.getWest() < -180 || view.getEast() > 180;
+  const bounds = {
+    west: crossesWorldEdge ? -180 : Math.max(-180, view.getWest()),
+    south: Math.max(-90, view.getSouth()),
+    east: crossesWorldEdge ? 180 : Math.min(180, view.getEast()),
+    north: Math.min(90, view.getNorth()),
+  };
+  const controller = new AbortController();
+  mapLoadController = controller;
+  mapLoading.value = true;
+  mapMessage.value = "";
+  mapError.value = false;
+  mapTrees.value = [];
+  try {
+    const trees = [];
+    let hasMore = true;
+    while (trees.length < MAP_MARKER_LIMIT && hasMore) {
+      const response = await treeService.getMapTrees(
+        bounds, trees.length, MAP_PAGE_SIZE, controller.signal
+      );
+      trees.push(...response.data);
+      hasMore = response.data.length === MAP_PAGE_SIZE;
+    }
+    if (hasMore) {
+      const nextPage = await treeService.getMapTrees(
+        bounds, trees.length, 1, controller.signal
+      );
+      hasMore = nextPage.data.length > 0;
+    }
+    if (version !== mapLoadVersion) return;
+    mapTrees.value = trees;
+    if (hasMore) {
+      mapMessage.value = `Показаны первые ${MAP_MARKER_LIMIT} растений. Приблизьте карту, чтобы увидеть остальные.`;
+    }
+  } catch (error) {
+    if (controller.signal.aborted || version !== mapLoadVersion) return;
+    console.error("Ошибка загрузки растений на карте:", error);
+    mapError.value = true;
+    mapMessage.value = "Не удалось загрузить растения. Переместите карту, чтобы повторить.";
+  } finally {
+    if (version === mapLoadVersion) mapLoading.value = false;
+  }
 };
 
 const canUserAddContent = computed(() => {
@@ -169,9 +243,11 @@ const toggleAddTreeMode = () => {
   }
 };
 
-const handleTreeClick = (tree) => {
-  const props = { tree };
-  uiStore.openPanel(TreeDetails, 'Информация о растении', props);
+const handleTreeClick = async (tree) => {
+  const fullTree = await treeStore._refetchTree(tree.id, false);
+  if (fullTree) {
+    uiStore.openPanel(TreeDetails, 'Информация о растении', { tree: fullTree });
+  }
 };
 
 const lightenColor = (hex, percent) => {
@@ -185,13 +261,6 @@ const lightenColor = (hex, percent) => {
   const newB = Math.min(255, b + (255 - b) * (percent / 100));
 
   return `#${Math.round(newR).toString(16).padStart(2, '0')}${Math.round(newG).toString(16).padStart(2, '0')}${Math.round(newB).toString(16).padStart(2, '0')}`;
-};
-
-const getLatestSurvey = (surveys) => {
-  if (!surveys || surveys.length === 0) {
-    return null;
-  }
-  return [...surveys].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
 };
 
 const getLatestApprovedSurvey = (surveys) => {
@@ -245,13 +314,14 @@ watch(() => mapStore.mapInstance, (newMapInstance) => {
       toggleManagementFeatures(isManagementMode.value);
 
       if (!treeMarkerLayer) {
-        treeMarkerLayer = L.markerClusterGroup().addTo(newMapInstance);
-        watch(() => treeStore.getTrees, (newTrees) => {
+        treeMarkerLayer = L.markerClusterGroup({
+          disableClusteringAtZoom: newMapInstance.getMaxZoom(),
+        }).addTo(newMapInstance);
+        watch(mapTrees, (newTrees) => {
           if (treeMarkerLayer) {
             treeMarkerLayer.clearLayers();
             newTrees.forEach(tree => {
-              const latestSurvey = getLatestSurvey(tree.surveys);
-              const isApproved = latestSurvey && latestSurvey.survey_status === SURVEY_STATUSES.APPROVED;
+              const isApproved = tree.latest_survey_status === SURVEY_STATUSES.APPROVED;
               let color;
               if (tree.is_emergency) {
                 color = '#E53935';
@@ -260,23 +330,36 @@ watch(() => mapStore.mapInstance, (newMapInstance) => {
               }
               const icon = createColoredMarkerIcon(color, isApproved);
               const marker = L.marker(tree.location.coordinates.slice().reverse(), { icon });
-              if (isAuthenticated.value) {
-                marker.on('click', () => handleTreeClick(tree));
-              } else {
-                const latestApprovedSurvey = getLatestApprovedSurvey(tree.surveys);
-                let popupContent = `<b>${tree.species}</b><br>Состояние: ${tree.condition || 'не указано'}`;
-
-                if (latestApprovedSurvey) {
-                    popupContent += `<hr><b>Последнее обследование:</b><br>
-                        Дата: ${new Date(latestApprovedSurvey.created_at).toLocaleDateString()}<br>
-                        Обновлено: ${new Date(latestApprovedSurvey.updated_at).toLocaleDateString()}<br>
-                        Автор: ${latestApprovedSurvey.author?.fullname || 'не указан'}<br>
-                        Дефектов: ${latestApprovedSurvey.survey_defects?.length || 0}`;
-                } else {
-                    popupContent += `<br><br><i>Одобренных обследований нет.</i>`;
+              marker.on('click', async () => {
+                if (isAuthenticated.value) {
+                  await handleTreeClick(tree);
+                  return;
                 }
-                marker.bindPopup(popupContent);
-              }
+                const content = document.createElement('div');
+                content.textContent = 'Загрузка данных растения…';
+                marker.bindPopup(content).openPopup();
+                try {
+                  const response = await treeService.getTreeById(tree.id);
+                  const fullTree = response.data;
+                  const latestApprovedSurvey = getLatestApprovedSurvey(fullTree.surveys);
+                  content.replaceChildren();
+                  const title = document.createElement('strong');
+                  title.textContent = fullTree.species;
+                  content.append(title, document.createElement('br'));
+                  content.append(document.createTextNode(`Состояние: ${fullTree.condition || 'не указано'}`));
+                  const detail = document.createElement('p');
+                  if (latestApprovedSurvey) {
+                    detail.textContent = `Последнее одобренное обследование: ${new Date(latestApprovedSurvey.created_at).toLocaleDateString()}, автор: ${latestApprovedSurvey.author?.fullname || 'не указан'}, дефектов: ${latestApprovedSurvey.survey_defects?.length || 0}`;
+                  } else {
+                    detail.textContent = 'Одобренных обследований нет.';
+                  }
+                  content.append(detail);
+                  marker.getPopup()?.update();
+                } catch (error) {
+                  content.textContent = 'Не удалось загрузить данные растения.';
+                  marker.getPopup()?.update();
+                }
+              });
               treeMarkerLayer.addLayer(marker);
             });
           }
@@ -292,6 +375,10 @@ watch(isManagementMode, (newValue) => {
   if (!newValue && isAddingTree.value) {
     toggleAddTreeMode();
   }
+});
+
+watch(() => treeStore.mapRevision, () => {
+  if (mapStore.mapInstance) scheduleMapLoad();
 });
 
 watch(dynamicStyle, (newStyleFunction) => {
@@ -493,12 +580,16 @@ const handleSave = async (data) => {
 
 onMounted(() => {
   sectorStore.fetchSectors();
-  treeStore.fetchTrees();
 });
 
 onUnmounted(() => {
+  clearTimeout(mapLoadTimer);
+  mapLoadVersion++;
+  mapLoadController?.abort();
+  mapStore.mapInstance?.off("moveend", scheduleMapLoad);
   mapStore.setMapInstance(null);
   geoJsonLayer = null;
+  treeMarkerLayer = null;
 });
 </script>
 
@@ -514,6 +605,14 @@ onUnmounted(() => {
   bottom: 40px;
   left: 10px;
   z-index: 1000; 
+}
+
+.map-status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  max-width: min(420px, calc(100% - 80px));
 }
 
 :deep(.crosshair-cursor) {

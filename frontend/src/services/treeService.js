@@ -4,6 +4,12 @@ export const treeService = {
   getTrees() {
     return apiClient.get("/trees/");
   },
+  getMapTrees(bounds, skip = 0, limit = 100, signal) {
+    return apiClient.get("/trees/map", {
+      params: { ...bounds, skip, limit },
+      signal,
+    });
+  },
   getTreeById(id) {
     return apiClient.get(`/trees/${id}/`);
   },
