@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.v1.dependencies import (
     check_tree_creation_access,
@@ -11,6 +11,7 @@ from app.core.permissions import (
     IsVolunteer,
     permission_dependency,
 )
+from app.core.constants import DEFAULT_LIMIT
 from app.core.user import current_user
 from app.models import Sector, Tree, User
 from app.schemas import (
@@ -20,6 +21,7 @@ from app.schemas import (
     TreeRead,
     TreeUpdate,
 )
+from app.schemas.tree import TreeMapRead
 from app.services.tree_service import TreeService
 
 router = APIRouter()
@@ -29,15 +31,48 @@ router = APIRouter()
     path="/trees",
     response_model=list[TreeRead],
     summary="Получение списка растений",
-    description="Показывает список всех растений (деревьев) зарегистрированных \
-        в приложении.",
+    description=(
+        "Возвращает страницу растений. Если страница заполнена, "
+        "запросите следующую с увеличенным skip. Для области карты "
+        "передайте все четыре границы: west, south, east и north."
+    ),
 )
 async def get_all_trees(
     service: TreeService = Depends(),
     filters: TreeFilter = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
 ) -> list[TreeRead]:
-    trees_db = await service.get_all_trees(filters=filters)
+    trees_db = await service.get_all_trees(
+        filters=filters, skip=skip, limit=limit
+    )
     return [TreeRead.model_validate(obj=tree_db) for tree_db in trees_db]
+
+
+@router.get(
+    path="/trees/map",
+    response_model=list[TreeMapRead],
+    summary="Получение растений для карты",
+    description=(
+        "Возвращает краткие данные растений в указанной области. "
+        "Для фильтра области передайте все четыре границы: west, south, "
+        "east и north. Если страница заполнена, запросите следующую "
+        "с увеличенным skip."
+    ),
+)
+async def get_trees_for_map(
+    service: TreeService = Depends(),
+    filters: TreeFilter = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
+) -> list[TreeMapRead]:
+    trees = await service.get_map_trees(filters=filters, skip=skip, limit=limit)
+    return [
+        TreeMapRead.model_validate(tree).model_copy(
+            update={"latest_survey_status": survey_status}
+        )
+        for tree, survey_status in trees
+    ]
 
 
 @router.get(

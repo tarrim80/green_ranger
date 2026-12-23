@@ -4,7 +4,7 @@ from fastapi import Depends
 from geoalchemy2.elements import WKTElement
 from shapely.geometry import shape
 
-from app.core.constants import SRID_MERCATOR_WGS84
+from app.core.constants import DEFAULT_LIMIT, SRID_MERCATOR_WGS84
 from app.core.exceptions import (
     ExceptionDetails,
     NotAllowedError,
@@ -35,11 +35,45 @@ class TreeService:
         self.sector_repo = sector_repo
 
     async def get_all_trees(
-        self, filters: TreeFilter | None = None
+        self,
+        filters: TreeFilter | None = None,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
     ) -> list[Tree]:
         """Получает список всех растений."""
-        trees_db = await self.repo.get_multi(filters=filters)
+        if filters is not None:
+            self._validate_bounds(filters)
+        trees_db = await self.repo.get_multi(
+            filters=filters, skip=skip, limit=limit
+        )
         return list(trees_db)
+
+    async def get_map_trees(
+        self,
+        filters: TreeFilter,
+        skip: int = 0,
+        limit: int = DEFAULT_LIMIT,
+    ) -> list[tuple[Tree, SurveyStatusEnum | None]]:
+        """Получает краткие данные растений для карты."""
+        self._validate_bounds(filters)
+        trees = await self.repo.get_map_trees(
+            filters=filters, skip=skip, limit=limit
+        )
+        return list(trees)
+
+    @staticmethod
+    def _validate_bounds(filters: TreeFilter) -> None:
+        bounds = (filters.west, filters.south, filters.east, filters.north)
+        if all(value is None for value in bounds):
+            return
+        if any(value is None for value in bounds):
+            raise ValueError(
+                "Укажите все границы карты: west, south, east, north."
+            )
+        if filters.west >= filters.east or filters.south >= filters.north:
+            raise ValueError(
+                "Западная и южная границы должны быть меньше восточной и северной."
+            )
 
     async def get_trees_by_sector_id(self, sector_id: int) -> list[Tree]:
         """Получает все растения для конкретного учетного участка."""

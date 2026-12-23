@@ -6,7 +6,7 @@ from geojson_pydantic import Point
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.defaults import TreeDefaults
-from app.schemas.enums import TreeConditionEnum
+from app.schemas.enums import SurveyStatusEnum, TreeConditionEnum
 from app.utils.geometry_converter import geometry_to_dict
 
 if TYPE_CHECKING:
@@ -145,6 +145,25 @@ class TreeShortRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class TreeMapRead(BaseModel):
+    """Краткие данные растения для отображения на карте."""
+
+    id: Annotated[int, TREE_FIELDS_CONFIG["id"]]
+    species: Annotated[str, TREE_FIELDS_CONFIG["species"]]
+    location: Annotated[Point, TREE_FIELDS_CONFIG["location"]]
+    sector_id: Annotated[int, TREE_FIELDS_CONFIG["sector_id"]]
+    condition: Annotated[TreeConditionEnum, TREE_FIELDS_CONFIG["condition"]]
+    is_emergency: Annotated[bool, TREE_FIELDS_CONFIG["is_emergency"]]
+    latest_survey_status: SurveyStatusEnum | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("location", mode="before")
+    @classmethod
+    def parse_geometry(cls, element: WKTElement | WKBElement | dict) -> dict:
+        return geometry_to_dict(element)
+
+
 class TreeFilter(BaseModel):
     """Схема для фильтрации деревьев."""
 
@@ -156,3 +175,19 @@ class TreeFilter(BaseModel):
     is_emergency: Annotated[
         bool | None, TREE_FIELDS_CONFIG["is_emergency"]
     ] = None
+    west: float | None = Field(
+        default=None, ge=-180, le=180, allow_inf_nan=False,
+        description="Западная долгота видимой области в WGS84",
+    )
+    south: float | None = Field(
+        default=None, ge=-90, le=90, allow_inf_nan=False,
+        description="Южная широта видимой области в WGS84",
+    )
+    east: float | None = Field(
+        default=None, ge=-180, le=180, allow_inf_nan=False,
+        description="Восточная долгота видимой области в WGS84",
+    )
+    north: float | None = Field(
+        default=None, ge=-90, le=90, allow_inf_nan=False,
+        description="Северная широта видимой области в WGS84",
+    )
