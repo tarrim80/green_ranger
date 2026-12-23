@@ -1,11 +1,17 @@
+from typing import Literal
+
 from fastapi import (
     APIRouter,
     Depends,
     File,
     Form,
+    HTTPException,
+    Request,
     UploadFile,
     status,
 )
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
 from app.api.v1.dependencies import (
     check_survey_creation_access,
@@ -139,6 +145,7 @@ async def create_survey(
     ],
 )
 async def update_survey(
+    request: Request,
     survey_db: Survey = Depends(dependency=get_survey_db),
     age: int | None = Form(default=None),
     height: float | None = Form(default=None),
@@ -147,22 +154,51 @@ async def update_survey(
     condition: TreeConditionEnum | None = Form(default=None),
     is_emergency_report: bool | None = Form(default=None),
     note: str | None = Form(default=None),
+    clear_fields: list[Literal["age", "height", "diameter", "note"]] | None = Form(
+        default=None,
+        description="Необязательные поля, которые нужно очистить; передавайте отдельно для каждого поля.",
+    ),
     files: list[UploadFile] | None = File(default=None),
-    survey_status: SurveyStatusEnum = Depends(
+    survey_status: SurveyStatusEnum | None = Depends(
         dependency=resolve_survey_status
     ),
     service: SurveyService = Depends(),
 ) -> SurveyRead:
-    survey_update_in = SurveyUpdate(
-        age=age,
-        height=height,
-        diameter=diameter,
-        trunk_count=trunk_count,
-        condition=condition,
-        is_emergency_report=is_emergency_report,
-        note=note,
-        survey_status=survey_status,
-    )
+    form = await request.form()
+    form_values = {
+        "age": age,
+        "height": height,
+        "diameter": diameter,
+        "trunk_count": trunk_count,
+        "condition": condition,
+        "is_emergency_report": is_emergency_report,
+        "note": note,
+    }
+    update_data = {}
+    for field, value in form_values.items():
+        if field in form:
+            if value is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Поле {field} не может быть пустым; для очистки используйте clear_fields.",
+                )
+            update_data[field] = value
+
+    for field in clear_fields or []:
+        if field in form:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Нельзя одновременно изменить и очистить поле {field}.",
+            )
+        update_data[field] = None
+
+    if survey_status is not None:
+        update_data["survey_status"] = survey_status
+
+    try:
+        survey_update_in = SurveyUpdate(**update_data)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
     survey_update_db = await service.update_survey_with_photos(
         survey_db=survey_db,
         obj_in=survey_update_in,

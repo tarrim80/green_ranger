@@ -306,7 +306,7 @@ async def check_photo_deletion_access(
 async def resolve_survey_status(
     survey_status: SurveyStatusEnum | None = Form(default=None),
     user: User = Depends(dependency=current_user),
-) -> SurveyStatusEnum:
+) -> SurveyStatusEnum | None:
     if user.role == RoleEnum.VOLUNTEER:
         return SurveyStatusEnum.ON_REVIEW
-    return survey_status or SurveyStatusEnum.ON_REVIEW
+    return survey_status
