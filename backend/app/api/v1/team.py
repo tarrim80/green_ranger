@@ -1,7 +1,8 @@
-from fastapi import Depends, status
+from fastapi import Depends, Query, status
 from fastapi.routing import APIRouter
 
 from app.api.v1.dependencies import get_team_db
+from app.core.constants import DEFAULT_LIMIT
 from app.core.permissions import IsAdmin, permission_dependency
 from app.models import Team
 from app.schemas import TeamCreate, TeamRead, TeamUpdate
@@ -14,10 +15,17 @@ router = APIRouter()
     path="/",
     response_model=list[TeamRead],
     summary="Получение списка команд волонтеров",
-    description="Показывает список всех зарегистрированных команд.",
+    description=(
+        "Возвращает страницу команд. Если страница заполнена, "
+        "запросите следующую с увеличенным skip."
+    ),
 )
-async def get_all_teams(service: TeamService = Depends()) -> list[TeamRead]:
-    teams_db = await service.get_all_teams()
+async def get_all_teams(
+    service: TeamService = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
+) -> list[TeamRead]:
+    teams_db = await service.get_all_teams(skip=skip, limit=limit)
     return [TeamRead.model_validate(obj=team_db) for team_db in teams_db]
 
 

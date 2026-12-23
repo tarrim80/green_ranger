@@ -1,6 +1,7 @@
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
 
+from app.core.constants import DEFAULT_LIMIT
 from app.services.validators import (
     validate_leader_is_member,
     validate_user_is_free_for_team,
@@ -32,9 +33,11 @@ class TeamService:
         self.repo = repo
         self.user_repo = user_repo
 
-    async def get_all_teams(self) -> list[Team]:
+    async def get_all_teams(
+        self, skip: int = 0, limit: int = DEFAULT_LIMIT
+    ) -> list[Team]:
         """Получает список всех команд."""
-        teams_db = await self.repo.get_multi()
+        teams_db = await self.repo.get_multi(skip=skip, limit=limit)
         return list(teams_db)
 
     async def create_team(self, team_in: TeamCreate) -> Team:
