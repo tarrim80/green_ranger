@@ -1,7 +1,8 @@
-from fastapi import Depends, File, Form, UploadFile, status
+from fastapi import Depends, File, Form, Query, UploadFile, status
 from fastapi.routing import APIRouter
 
 from app.api.v1.dependencies import get_defect_type_db
+from app.core.constants import DEFAULT_LIMIT
 from app.core.permissions import IsAdmin, permission_dependency
 from app.models.defect_type import DefectType
 from app.schemas import (
@@ -20,12 +21,17 @@ router = APIRouter()
     path="/",
     response_model=list[DefectTypeRead],
     summary="Получение списка видов дефектов",
-    description="Показывает список всех возможных видов дефектов.",
+    description=(
+        "Возвращает страницу видов дефектов. Если страница заполнена, "
+        "запросите следующую с увеличенным skip."
+    ),
 )
 async def get_all_defect_types(
     service: DefectTypeService = Depends(),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=DEFAULT_LIMIT),
 ) -> list[DefectTypeRead]:
-    defect_types_db = await service.get_all_defect_types()
+    defect_types_db = await service.get_all_defect_types(skip=skip, limit=limit)
     return [
         DefectTypeRead.model_validate(obj=defect_type_db)
         for defect_type_db in defect_types_db

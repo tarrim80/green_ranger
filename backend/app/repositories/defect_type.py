@@ -54,6 +54,6 @@ class DefectTypeRepository(
             if conditions:
                 statement = statement.where(and_(*conditions))
 
-        statement = statement.offset(offset=skip).limit(limit=limit)
+        statement = statement.order_by(self.model.id).offset(skip).limit(limit)
         result = await self.session.execute(statement=statement)
         return result.scalars().all()

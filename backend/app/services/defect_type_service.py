@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import Depends, UploadFile
 from sqlalchemy.exc import IntegrityError
 
+from app.core.constants import DEFAULT_LIMIT
 from app.core.exceptions import (
     DefectTypeCreationError,
     DefectTypeRemovingError,
@@ -31,9 +32,11 @@ class DefectTypeService(UpdateObjMixin):
         self.repo = repo
         self.photo_service = photo_service
 
-    async def get_all_defect_types(self) -> list[DefectType]:
+    async def get_all_defect_types(
+        self, skip: int = 0, limit: int = DEFAULT_LIMIT
+    ) -> list[DefectType]:
         """Получает список всех видов дефектов."""
-        defect_types_db = await self.repo.get_multi()
+        defect_types_db = await self.repo.get_multi(skip=skip, limit=limit)
         return defect_types_db
 
     async def create_with_photos(
